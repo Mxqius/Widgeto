@@ -1,5 +1,5 @@
 import {
-  AudioLines, BatteryCharging, BatteryLow, BatteryMedium, CaseUpper, Cloud, CloudLightning, CloudRain, CloudSnow,
+  AlarmClock, AudioLines, BatteryCharging, Bell, BellRing, Bluetooth, CircleCheck, CircleX, Gamepad2, Headphones, Keyboard, LoaderCircle, Mouse, Smartphone, Speaker, BatteryLow, BatteryMedium, CaseUpper, Cloud, CloudLightning, CloudRain, CloudSnow,
   CloudSun, ClipboardCheck, Coffee, Download, Image, Mic, MicOff, Pipette, PlugZap, ScanText, StickyNote, Sun, Timer,
   Video, Volume1, Volume2, VolumeX,
 } from "lucide-react";
@@ -53,6 +53,32 @@ export function ActivityGlyph({ icon, size }: { icon: ActivityIcon; size: number
       return <Pipette size={size} />;
     case "micoff":
       return <MicOff size={size} />;
+    case "info":
+      return <Bell size={size} />;
+    case "running":
+      return <LoaderCircle size={size} className="island-spin" />;
+    case "done":
+      return <CircleCheck size={size} />;
+    case "failed":
+      return <CircleX size={size} />;
+    case "headphones":
+      return <Headphones size={size} />;
+    case "speaker":
+      return <Speaker size={size} />;
+    case "keyboard":
+      return <Keyboard size={size} />;
+    case "mouse":
+      return <Mouse size={size} />;
+    case "gamepad":
+      return <Gamepad2 size={size} />;
+    case "phone":
+      return <Smartphone size={size} />;
+    case "bluetooth":
+      return <Bluetooth size={size} />;
+    case "reminder":
+      return <BellRing size={size} />;
+    case "alarm":
+      return <AlarmClock size={size} />;
     default:
       return <BatteryMedium size={size} />;
   }

@@ -1,4 +1,4 @@
-import { Check, FolderOpen, Mic, Palette, Pencil, Play, ScanText } from "lucide-react";
+import { AlarmClock, Check, FolderOpen, Mic, Palette, Pencil, Play, ScanText } from "lucide-react";
 import type { Activity, ActivityAction } from "../data/useActivities";
 import { Art, Equalizer } from "./parts";
 import { ActivityGlyph } from "./glyphs";
@@ -10,7 +10,12 @@ const ACTION_ICON: Record<ActivityAction["icon"], typeof Check> = {
   open: Play,
   palette: Palette,
   mic: Mic,
+  snooze: AlarmClock,
+  check: Check,
 };
+
+/** Pop-outs whose icon already says how it went, so no tick on the right. */
+const QUIET_END: Activity["icon"][] = ["info", "running", "done", "failed"];
 
 /** A live activity: what just happened, for a few seconds. */
 export function Toast({ a, art, playing, tint, onAction }: {
@@ -50,6 +55,11 @@ export function Toast({ a, art, playing, tint, onAction }: {
       <div className="min-w-0 flex-1">
         <div dir="auto" className="truncate text-start text-[11px] font-semibold text-white/50">{a.subtitle}</div>
         <div dir="auto" className="truncate text-start text-[14px] font-bold tracking-tight text-white">{a.title}</div>
+        {a.progress != null && (
+          <div className="island-progress" style={{ color: tone }} role="progressbar" aria-valuenow={Math.round(a.progress)} aria-valuemin={0} aria-valuemax={100}>
+            <span style={{ width: `${a.progress}%` }} />
+          </div>
+        )}
       </div>
       {song ? (
         <Equalizer playing={playing} colour={tint ?? undefined} height={18} />
@@ -80,9 +90,9 @@ export function Toast({ a, art, playing, tint, onAction }: {
         <span className="shrink-0 text-[17px] font-bold tabular-nums" style={{ color: tone }}>
           {a.trailing}
         </span>
-      ) : (
+      ) : !a.quiet && !QUIET_END.includes(a.icon) ? (
         <Check size={18} style={{ color: tone }} className="shrink-0" />
-      )}
+      ) : null}
     </div>
   );
 }
