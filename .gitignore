@@ -8,3 +8,8 @@ src-tauri/gen/schemas
 src-tauri/updater.key
 src-tauri/updater.key.pub
 .claude
+
+# work set aside for later, kept out of the repo
+parked
+# the promo video's own project, kept out of the repo
+video
