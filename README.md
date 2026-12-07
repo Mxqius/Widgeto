@@ -17,13 +17,13 @@ sizes, docks, shows and hides them.
 
 ## Features
 
-- **12 real widgets** — Clock, Weather, System, Calendar, Tasks, Now Playing, Notes, Focus Timer,
+- **13 real widgets** — Clock, Weather, System, Calendar, Tasks, Now Playing, Notes, Focus Timer,
   Markets, Quick Launch, Network, Power, and a small animated Pet
 - **No widget is faked** — system, network and battery read the real machine; weather and markets
   come from live public data; Notes, Tasks and Calendar are real and local
 - **Auto-dock, alignment guides and four auto-arrange modes** (grid, columns, cascade, ring)
-- **A Dynamic Island** at the top of the screen — music, focus timer, system stats and today, with
-  live pop-outs for track changes, the charger, finished timers and captured notes
+- **A Dynamic Island** at the top of the screen — music, focus timer, system stats, today and a
+  file shelf you drag files onto, with live pop-outs for track changes, the charger, finished timers and captured notes
 - **Captures from the island** — screenshots with an annotator, screen and voice recording, a colour
   picker with palettes and mixes, and one switch that mutes every microphone
 - **A volume mixer** — every app, output and input, with per-app output devices and live meters
@@ -130,11 +130,14 @@ A black pill at the top centre of your main display that grows into whatever is 
 |---|---|
 | Idle | The time, plus one quiet fact: charging, low battery, or the outside temperature |
 | Music | The album cover and a live equaliser tinted with the cover's own colour; while a line is being sung, the pill widens to show it, in time with the song |
-| Focus timer | A progress ring and the time left; beside music it splits off into its own bubble |
-| Hover | Opens into a panel of tabs: **Now playing** (cover, title, source app, lyrics that follow the song and seek when clicked, drag-to-seek, shuffle, previous / play / next, repeat off / all / one, and a system volume slider with mute), **Focus** (focus / break / long break, start, pause, reset, sessions today), **System** (CPU, memory, battery, network) and **Today** (time, date, weather), plus **Capture** and **Mixer** (below) |
+| Focus timer | A progress ring and the time left; beside music it splits off into its own bubble. The Focus tab also holds up to four **timers** at once (1 minute to 1 hour, one click each) and a **stopwatch** with laps. Whichever is counting shows in the pill |
+| Reminders | Type a time at the start or end of a quick-capture line and it becomes a reminder: `call mom in 20m`, `at 17:30 stand-up`, `dentist tomorrow at 9`, `۲۰ دقیقه دیگه زنگ بزن`, `فردا ساعت ۹ دندانپزشک`. With Ctrl+Enter it is also a task, and the Tasks widget shows when it is due. When it comes due, the island chimes and pops out with **Snooze 10 min**, plus **Done** for a task. Upcoming reminders are listed on the Today tab, where you can cancel them. Reminders that came due while Widgeto was closed pop out, marked as missed, when it next starts. They need the island to be on |
+| Hover | Opens into a panel of tabs: **Now playing** (cover, title, source app, lyrics that follow the song and seek when clicked, drag-to-seek, shuffle, previous / play / next, repeat off / all / one, and a system volume slider with mute), **Radio** (internet stations by country, language or genre, with favourites), **Focus** (focus / break / long break, start, pause, reset, sessions today), **System** (CPU, memory, battery, network), **Today** (time, date, weather) and **Ask AI** (a question box, see [Ask AI](#ask-ai)), plus **Capture** and **Mixer** (below), **Toggles** and the **Shelf** |
+| Toggles | A tab of quick switches: **Keep awake** (click for an hour, again for no time limit, again for off), **Wi-Fi**, **Bluetooth**, **Dark mode** for Windows and apps, and a **brightness** slider. It controls a laptop's own screen through Windows, and external monitors over DDC/CI. Anything your PC doesn't have is left out |
+| Shelf | Drag files or folders from Explorer, the desktop or a browser's downloads up to the top of the screen: the island opens and takes them, even when it's tucked away. The shelf keeps the paths, not copies, and remembers them across restarts. Drag them back out to wherever they need to go (an email, a chat, another folder), or click to pick some and **Copy path**, **Show in folder**, **Zip**, convert a picture to **PNG** or **JPG**, make a smaller copy (**1920**, **1280** or **800 px**), or send a text file to **Ask AI**. **Copy files** puts them on the clipboard so they paste into Explorer or any app, and **Paste from the clipboard** brings copied files (or a copied picture, saved as a PNG) onto the shelf. Right-click a file for its own menu; **pin** the ones you keep reaching for and they stay first and survive **Clear**. Shift-click picks a run of files, and the wheel scrolls the row. New files (a zip, a converted picture) are saved next to the originals, which are never changed, and land on the shelf. Double-click a file to open it |
 | Volume | Change the volume from the keyboard, the mixer or by **scrolling over the island**, and it shows a live volume bar |
 | Privacy | A green dot while an app uses the camera, an orange one for the microphone, with the app's name in the open panel and a pop-out when one starts |
-| Live activity | Pops out for a few seconds on a new track, charger in or out, low battery, a finished focus session (with a soft chime), a note saved from quick capture, an app turning on the mic or camera, or Caps Lock |
+| Live activity | Pops out for a few seconds on a new track, charger in or out, low battery, a finished focus session (with a soft chime), a note saved from quick capture, an app turning on the mic or camera, Caps Lock, or a Bluetooth device connecting or leaving. A connected device's pop-out shows its battery level, and another pops out when that battery drops to 20% and again at 10%. Devices that were already connected when Widgeto started are not announced. The Toggles tab shows what is connected, with the battery |
 | Copy text | `Ctrl+Alt+T`, or the button in the open panel, freezes the screen so you can drag a box over any text and copy it; a copied image offers **Copy text** too. Read on your PC by Windows, in the languages Windows can recognise |
 
 Every shape change is a CSS transition driven by real spring physics baked into a `linear()`
@@ -143,6 +146,59 @@ size of the largest shape and transparent around it; a small native watcher make
 the island itself click-through, and tucks the island away while a full-screen game, video or
 presentation is in front. Turn it off, or turn off the pop-outs, in
 **Dynamic Island** in the manager, where a live preview shows every change as you make it.
+
+## Notices from scripts and apps
+
+Anything on your PC that can run a program can pop out on the island: a build, a test run, a git
+hook, a deploy, or Claude Code when it finishes or needs you. A notice is text only. It can show a
+title, a second line, who sent it, a state (info, running, done or failed) and a progress bar. It
+cannot run anything.
+
+```powershell
+& "$env:LOCALAPPDATA\Widgeto\widgeto.exe" notify "Build finished" --state done --from cargo
+```
+
+| Option | What it does |
+|---|---|
+| `--title`, `-t` | The main line. You can also give it as the first plain argument |
+| `--body`, `-b` | A second, smaller line. You can also give it as the second plain argument |
+| `--from`, `-f` | Who is speaking, e.g. `"Claude Code"` |
+| `--state`, `-s` | `info` (the default), `running`, `done` or `failed` |
+| `--progress`, `-p` | `0`–`100`. Draws a bar, and the state becomes `running` |
+| `--id` | A later notice with the same id updates this pop-out instead of queueing a new one |
+
+That command never opens a window. It hands the notice to the running Widgeto and exits:
+`0` when the notice was delivered, `1` for bad arguments, and `2` when Widgeto isn't running.
+
+Programs can also skip the exe and write JSON lines to the named pipe `\\.\pipe\widgeto`. Keep the
+pipe open to stream progress:
+
+```powershell
+$pipe = New-Object IO.Pipes.NamedPipeClientStream '.', 'widgeto', 'Out'
+$pipe.Connect(1000)
+$w = New-Object IO.StreamWriter $pipe
+$w.WriteLine('{"id":"deploy","title":"Deploying","progress":60,"from":"CI"}')
+$w.Dispose()
+```
+
+**Claude Code.** Add hooks to `~/.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "Stop": [{ "hooks": [{ "type": "command",
+      "command": "\"$LOCALAPPDATA/Widgeto/widgeto.exe\" notify \"Finished\" --from \"Claude Code\" --state done" }] }],
+    "Notification": [{ "hooks": [{ "type": "command",
+      "command": "\"$LOCALAPPDATA/Widgeto/widgeto.exe\" notify \"Needs your attention\" --from \"Claude Code\"" }] }]
+  }
+}
+```
+
+The pipe takes no connections from other machines, and only your own account and administrators can
+write to it. Widgeto lets through at most 20 notices every ten seconds, and progress updates for one
+`id` at most four times a second. A script stuck in a loop gets a few pop-outs and then nothing.
+You can turn notices off, and see which programs have sent them, under **Dynamic Island → Notices
+from scripts and apps**.
 
 ## Capture, mixer and system info
 
@@ -215,8 +271,8 @@ to the OS.
 
 Widgeto lives in the system tray. Closing the manager window parks it there — the widgets stay on
 the desktop. Left-click the tray icon to bring the manager back; right-click for **Open Widgeto**,
-**Show all widgets**, **Hide all widgets**, **Stop recording** while one runs, and **Quit**. Quit from the tray is the only thing that
-actually exits.
+**Show all widgets**, **Hide all widgets**, **Tuck or show the island**, **Stop recording** while one
+runs, and **Quit**. Quit from the tray is the only thing that actually exits.
 
 ## The manager
 
@@ -305,7 +361,7 @@ Tiles are solid by default. Dropping `backdrop-filter` from thirteen always-on w
 worth real GPU memory; turn tile opacity below 100% in Settings and the blur comes back, and
 Low-memory mode takes it away again.
 
-## The 12 widgets
+## The 13 widgets
 
 Clock · Weather · System · Calendar · Tasks · Now Playing · Notes · Focus Timer · Markets ·
 Quick Launch · Network · Power · **Pet**
@@ -369,30 +425,41 @@ Shortcuts (hotkeys) · System info · General (desktop layer, startup, updates, 
 
 ```
 src/
-  lib/layout.ts         docking, alignment snapping, the four arrange algorithms
-  lib/defaults.ts       default settings, dependency-free so widget windows can read them
-  lib/desktop.ts        monitors, widget-window lifecycle, the event contract
-  lib/useDesktopSync.ts reconciles OS windows against the store, one pass at a time
-  store/useApp.ts       widgets + settings + update state; persisted only in the manager
-  components/           DesktopMap, ManagerChrome, WidgetLibrary, UpdateDialog, ui primitives
-  screens/               Manager, WidgetWindow, Settings
-  lib/data.ts            typed wrappers over the Rust data commands
-  lib/queries.ts         TanStack Query hooks, sample-data fallbacks
-  widgets/config.ts      per-widget settings and their defaults
-  widgets/registry.ts    metadata only (no bodies) so the manager stays small
-  widgets/loader.ts      one dynamic import per widget body
-  widgets/               the 12 bodies + shared parts + prefs context
-src-tauri/src/data.rs    network data commands (weather, markets, quote, …)
-src-tauri/src/system.rs  local machine: cpu, memory, disk, network, battery,
-                         media session, and launching things
-src-tauri/src/cache.rs   TTL cache with stale fallback
-src-tauri/               Rust shell, tray, updater, capabilities, icons
+  app/manager/          the manager window: owns all state and persists it
+    store/              widgets, settings, profiles, radio, updates (one slice each)
+    desktop/            widget-window lifecycle, useDesktopSync, auto-arrange,
+                        hotkeys, the island's and the capture window's settings
+    widgets/catalogue.ts  names and settings panels for every kind
+  app/widget/           one window per widget
+    bodies/             the 13 bodies; index.ts holds one dynamic import each
+    data/               TanStack Query hooks with sample-data fallbacks
+    ui/                 shared tile parts
+  app/island/           the Dynamic Island: views, pop-out queue, timers, reminders, shelf
+  app/capture/          the quick-capture window
+  app/editor/           the screenshot annotator
+  shared/               the only code windows share: types, settings defaults,
+                        layout/snap.ts (docking and alignment), widgets/kinds.ts,
+                        ipc/ (typed wrappers over the Rust commands), island and
+                        radio protocols, reminders, i18n
+src-tauri/src/
+  lib.rs                the shell: windows, tray, updater, command list
+  data.rs markets.rs lyrics.rs radio.rs ical.rs   network data
+  system.rs machine/    the local machine: stats, media session, system info
+  cache.rs              TTL cache with stale fallback
+  island.rs             the island's click-through and full-screen watcher
+  notify.rs             notices from scripts and apps (CLI and named pipe)
+  toggles.rs bluetooth.rs  quick toggles and Bluetooth devices
+  shelf.rs              the file shelf: thumbnails, drag out, clipboard, zip, picture conversion
+  shot.rs screen.rs rec/ ocr.rs clip.rs   capture, recording, text, clipboard
+  audio.rs mixer.rs     volume, the mixer and the microphone switch
+  ai.rs ai_cli.rs       Ask AI through an API, a local model or a CLI app
+  apps.rs library.rs glass.rs linger.rs playhead.rs   smaller helpers
 ```
 
 ## Performance notes
 
 **Memory is dominated by process count, not by code.** Each widget is its own WebView2 renderer and
-each renderer costs roughly 80 MB no matter how little it runs, so twelve widgets sit near 1 GB.
+each renderer costs roughly 80 MB no matter how little it runs, so thirteen widgets sit near 1 GB.
 `--process-per-site` (set in `src-tauri/src/lib.rs`) hosts every same-origin window in one Chromium
 renderer instead of one per window, which is by far the biggest lever available without changing
 the architecture — it takes the app from roughly 1.5 GB to under 600 MB. The trade is isolation: one
@@ -415,9 +482,8 @@ MIT — see [LICENSE](LICENSE).
 ---
 
 <p align="center">
-  <a href="https://t.me/your_telegram_here">Telegram</a> ·
-  <a href="https://github.com/your_github_here">GitHub</a> ·
-  <a href="https://your-website.example">Website</a>
+  <a href="https://github.com/Mxqius/Widgeto">GitHub</a> ·
+  <a href="https://mxqius.github.io/Widgeto/">Website</a>
   <br>
   Made by <strong>MXQIUS</strong>
 </p>
