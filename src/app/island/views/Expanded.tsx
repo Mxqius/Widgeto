@@ -1,7 +1,7 @@
 import {
   ArrowDown, ArrowUp, ArrowUpRight, BatteryCharging, BatteryMedium, CalendarDays, ChevronsUp, Cpu, Gauge, MemoryStick, MicVocal,
   Music, Pause, Play, Radio, Repeat, Repeat1, RotateCcw, ScanText, Shuffle, SkipBack, SkipForward, SlidersVertical,
-  Sparkles, SquareDashedMousePointer, Timer,
+  Sparkles, SquareDashedMousePointer, Timer, Wrench,
 } from "lucide-react";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import type { BatteryStats, NetStats, SystemStats, Weather } from "@/shared/ipc/commands";
@@ -17,6 +17,7 @@ import type { IslandTab } from "@/shared/types/settings";
 import { LyricsView } from "@/shared/media/LyricsView";
 import { openManagerSettings } from "@/shared/ai/client";
 import type { CapturePanelProps } from "./CapturePanel";
+import type { WorkbenchPanelProps } from "./WorkbenchPanel";
 import { AskPanel } from "./AskPanel";
 import { RadioPanel } from "./RadioPanel";
 import type { RadioRemote } from "../data/useIslandRadio";
@@ -32,13 +33,16 @@ import { digits, useT } from "../i18n";
 // either tab does not wait on the download and pop in late
 const loadCapture = () => import("./CapturePanel");
 const loadMixer = () => import("./MixerPanel");
+const loadWorkbench = () => import("./WorkbenchPanel");
 const CapturePanel = lazy(loadCapture);
 const MixerPanel = lazy(loadMixer);
+const WorkbenchPanel = lazy(() => loadWorkbench().then((m) => ({ default: m.WorkbenchPanel })));
 
 /** Fetch the panels that load on demand ahead of time; safe to call more than once. */
 export function preloadPanels() {
   void loadCapture().catch(() => {});
   void loadMixer().catch(() => {});
+  void loadWorkbench().catch(() => {});
 }
 
 export type Tab = IslandTab;
@@ -49,6 +53,7 @@ const TABS = [
   { id: "focus", icon: Timer, label: "Focus" },
   { id: "capture", icon: SquareDashedMousePointer, label: "Capture" },
   { id: "mixer", icon: SlidersVertical, label: "Mixer" },
+  { id: "workbench", icon: Wrench, label: "Workbench" },
   { id: "system", icon: Gauge, label: "System" },
   { id: "today", icon: CalendarDays, label: "Today" },
   { id: "ask", icon: Sparkles, label: "Ask AI" },
@@ -78,6 +83,7 @@ export interface ExpandedProps {
   volume: VolumeCtl;
   privacy: Privacy;
   capture: CapturePanelProps;
+  workbench: WorkbenchPanelProps;
   /** null while Ask AI is off, which also hides its tab */
   ai: AiTarget | null;
   ask: AskState;
@@ -96,6 +102,9 @@ export function Expanded(p: ExpandedProps) {
   const tabs = TABS.filter((x) => p.tabs.includes(x.id) && (x.id !== "ask" || p.ai));
   // a long strip leaves no room for the date; Today has it
   const crowded = tabs.length > 6;
+  // and a longer one sits its tabs a little closer together
+  const tight = tabs.length > 9;
+  const step = tight ? 32 : 36;
   const i = tabs.findIndex((x) => x.id === p.tab);
   // the strip runs the other way in Persian, and so must the thumb under it
   const dir = isRtl(getLang()) ? -1 : 1;
@@ -113,8 +122,8 @@ export function Expanded(p: ExpandedProps) {
   return (
     <div className="flex h-full flex-col px-4 pt-3 pb-4">
       <header className="flex h-7 shrink-0 items-center justify-between">
-        <nav className="relative flex gap-1" role="tablist" onWheel={onTabWheel}>
-          <span className="island-tab-thumb" style={{ transform: `translateX(${dir * i * 36}px)` }} />
+        <nav className={`relative flex gap-1 ${tight ? "is-tight" : ""}`} role="tablist" onWheel={onTabWheel}>
+          <span className="island-tab-thumb" style={{ transform: `translateX(${dir * i * step}px)` }} />
           {tabs.map(({ id, icon: I, label }) => (
             <button
               key={id}
@@ -125,6 +134,12 @@ export function Expanded(p: ExpandedProps) {
               className={`island-tab ${p.tab === id ? "is-on" : ""}`}
             >
               <I size={14} />
+              {/* how many files are on the workbench */}
+              {id === "workbench" && p.workbench.bench.files.length > 0 && (
+                <span key={p.workbench.bench.files.length} className="island-tab-badge">
+                  {digits(p.workbench.bench.files.length)}
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -171,6 +186,7 @@ export function Expanded(p: ExpandedProps) {
         <Suspense fallback={null}>
           {p.tab === "capture" && <CapturePanel {...p.capture} />}
           {p.tab === "mixer" && <MixerPanel />}
+          {p.tab === "workbench" && <WorkbenchPanel {...p.workbench} />}
         </Suspense>
         {p.tab === "system" && <SystemPanel system={p.system} net={p.net} battery={p.battery} />}
         {p.tab === "today" && (

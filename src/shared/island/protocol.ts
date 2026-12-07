@@ -38,6 +38,10 @@ export const ISLAND_EVT = {
   caps: "island:caps",
   /** native -> island: something new was copied */
   clip: "island:clip",
+  /** native -> island: a file drag from another app is over the drop zone (true) or left it (false) */
+  dragNear: "island:drag-near",
+  /** native -> island: files entered, were dropped on, or left the island (payload: FileDrag) */
+  files: "island:files",
   /** manager -> island: the Ask hotkey was pressed */
   ask: "island:ask",
   /** manager or tray -> island: tuck into the top edge (true), come back (false) or toggle (null) */
@@ -134,4 +138,10 @@ export interface IslandConfig {
   captureKeys: Record<CaptureAct | "mic", string>;
   /** null while Ask AI is switched off */
   ai: (AiTarget & { hotkey: string }) | null;
+}
+
+/** Files dragged over the island, as its drop target saw them. */
+export interface FileDrag {
+  kind: "enter" | "drop" | "leave";
+  paths: string[];
 }

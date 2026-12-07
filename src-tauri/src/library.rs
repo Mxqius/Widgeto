@@ -344,6 +344,12 @@ pub async fn library_open_folder(app: AppHandle, kind: Kind, chosen: Option<Stri
     crate::apps::launch(dir.to_string_lossy().into_owned()).await
 }
 
+/// Opens the file's folder in Explorer with the file selected. Needs a
+/// thread with COM, such as `apps::on_shell`.
+pub(crate) fn reveal(path: &Path) -> Result<(), String> {
+    native::reveal(path)
+}
+
 #[cfg(windows)]
 mod native {
     use std::path::Path;

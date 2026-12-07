@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  BatteryMedium, CalendarDays, Camera, CloudSun, Gauge, Music, Pause, Radio, SkipBack, SkipForward, SlidersVertical,
-  Sparkles, Timer,
-} from "lucide-react";
+import { BatteryMedium, CalendarDays, Camera, CloudSun, Gauge, Music, Pause, Radio, SkipBack, SkipForward, SlidersVertical, Sparkles, Timer, Wrench } from "lucide-react";
 import { useApp } from "@/app/manager/store";
 import { digits, useT } from "@/app/manager/i18n";
 import { fmtDate } from "@/shared/i18n/format";
@@ -22,6 +19,7 @@ export const ISLAND_TAB_ICON = {
   focus: Timer,
   capture: Camera,
   mixer: SlidersVertical,
+  workbench: Wrench,
   system: Gauge,
   today: CalendarDays,
   ask: Sparkles,

@@ -37,7 +37,7 @@ pub fn owner_of(window: &tauri::WebviewWindow) -> isize {
     }
 }
 
-pub use native::{file, image, picture, text};
+pub use native::{copied_files, file, files, image, picture, text};
 
 #[cfg(windows)]
 mod native {
@@ -154,12 +154,40 @@ mod native {
 
     /// A file, the way Explorer copies one.
     pub fn file(path: &std::path::Path, owner: isize) -> Option<()> {
+        files(&[path.to_path_buf()], owner)
+    }
+
+    /// Files, the way Explorer copies them: pasted, they are copies.
+    pub fn files(paths: &[std::path::PathBuf], owner: isize) -> Option<()> {
         let head = DROPFILES { pFiles: size_of::<DROPFILES>() as u32, fWide: true.into(), ..Default::default() };
         let mut bytes = bytes_of(&head).to_vec();
-        bytes.extend(wide(&path.to_string_lossy()));
+        for path in paths {
+            bytes.extend(wide(&path.to_string_lossy()));
+        }
         // the list ends with an empty name
         bytes.extend([0, 0]);
-        put(&[(CF_HDROP, &bytes)], owner)
+        let effect = unsafe { RegisterClipboardFormatW(w!("Preferred DropEffect")) };
+        // DROPEFFECT_COPY
+        let copy = 1u32.to_le_bytes();
+        put(&[(CF_HDROP, &bytes), (effect, &copy)], owner)
+    }
+
+    /// The files on the clipboard, copied in Explorer or anywhere else.
+    pub fn copied_files() -> Vec<String> {
+        use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
+        unsafe {
+            let Some(_open) = Clipboard::open(None) else { return Vec::new() };
+            let Ok(h) = GetClipboardData(CF_HDROP) else { return Vec::new() };
+            let drop = HDROP(h.0);
+            (0..DragQueryFileW(drop, u32::MAX, None))
+                .map(|i| {
+                    let len = DragQueryFileW(drop, i, None) as usize;
+                    let mut buf = vec![0u16; len + 1];
+                    DragQueryFileW(drop, i, Some(&mut buf));
+                    String::from_utf16_lossy(&buf[..len])
+                })
+                .collect()
+        }
     }
 
     /// The picture on the clipboard. Windows offers every bitmap format as
@@ -207,6 +235,12 @@ mod native {
     }
     pub fn file(_path: &std::path::Path, _owner: isize) -> Option<()> {
         None
+    }
+    pub fn files(_paths: &[std::path::PathBuf], _owner: isize) -> Option<()> {
+        None
+    }
+    pub fn copied_files() -> Vec<String> {
+        Vec::new()
     }
     pub fn image() -> Option<Image> {
         None

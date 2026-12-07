@@ -24,6 +24,7 @@ const TABS = [
   { id: "focus", label: "Focus" },
   { id: "capture", label: "Capture" },
   { id: "mixer", label: "Mixer" },
+  { id: "workbench", label: "Workbench" },
   { id: "system", label: "System" },
   { id: "today", label: "Today" },
   { id: "ask", label: "Ask AI" },
@@ -357,7 +358,7 @@ export function IslandTab() {
         <SettingRow
           stack
           title={t("Tabs when open")}
-          hint={t("Which panels the open island has. Ask AI is the same switch as on the Ask AI page.")}
+          hint={t("Which panels the open island has. With the Workbench on, a file dragged to the top of the screen opens the island to take it. Ask AI is the same switch as on the Ask AI page.")}
         >
           <div className="flex flex-wrap gap-1.5">
             {TABS.map(({ id, label }) => {

@@ -19,6 +19,7 @@ mod playhead;
 mod radio;
 mod rec;
 mod screen;
+mod workbench;
 mod shot;
 mod system;
 
@@ -348,7 +349,20 @@ pub fn run() {
             radio::radio_search,
             radio::radio_click,
             radio::radio_favicon,
-            radio::radio_now_title
+            radio::radio_now_title,
+            workbench::workbench_info,
+            workbench::workbench_thumb,
+            workbench::workbench_reveal,
+            workbench::workbench_text,
+            workbench::workbench_hash,
+            workbench::workbench_zip,
+            workbench::workbench_unzip,
+            workbench::workbench_picture,
+            workbench::workbench_ocr,
+            workbench::workbench_copy_picture,
+            workbench::workbench_wallpaper,
+            workbench::workbench_copy,
+            workbench::workbench_paste,
         ])
         .setup(|app| {
             let handle = app.handle();

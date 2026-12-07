@@ -32,6 +32,12 @@ starship-battery = "0.11"
 pollster = "0.4"
 # app icons come out of the shell as raw bitmaps
 png = "0.17"
+# the island workbench zips and unzips files; flate2's pure-Rust backend
+# does the deflating
+zip = { version = "4.6", default-features = false, features = ["deflate-flate2"] }
+flate2 = "1"
+# the workbench's checksums
+sha2 = "0.10"
 
 # Reading the current media session is a Windows-only API.
 [target.'cfg(windows)'.dependencies]
@@ -64,6 +70,7 @@ windows = { version = "0.62", features = [
   "Win32_Graphics_Dxgi",
   "Win32_Graphics_Dxgi_Common",
   "Win32_Graphics_Gdi",
+  "Win32_Graphics_Imaging",
   "Win32_Media_Audio",
   "Win32_Media_Audio_Endpoints",
   "Win32_Media_MediaFoundation",
@@ -81,6 +88,7 @@ windows = { version = "0.62", features = [
   "Win32_System_JobObjects",
   "Win32_System_LibraryLoader",
   "Win32_System_Memory",
+  "Win32_System_Ole",
   "Win32_System_Time",
   "Win32_System_Variant",
   "Win32_System_WinRT",
@@ -92,6 +100,7 @@ windows = { version = "0.62", features = [
   "Win32_System_ProcessStatus",
   "Win32_System_Registry",
   "Win32_System_SystemInformation",
+  "Win32_System_SystemServices",
   "Win32_System_Threading",
   "Win32_System_TpmBaseServices",
   "Win32_UI_HiDpi",

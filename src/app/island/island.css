@@ -997,3 +997,650 @@ body { user-select: none; cursor: default; }
 }
 [data-reduce] .island-rec-dot { animation: none; }
 [data-reduce] .island-swatch { transition: none; }
+
+/* --------------------------------------------------------- the workbench -- */
+
+/* a long tab strip (ten tabs) sits a little closer together */
+.is-tight .island-tab,
+.is-tight .island-tab-thumb { width: 28px; }
+
+.island-tab-badge {
+  position: absolute;
+  top: -2px;
+  inset-inline-end: -1px;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px #000;
+  animation: island-pop 420ms cubic-bezier(0.3, 1.6, 0.4, 1);
+}
+@keyframes island-pop {
+  from { transform: scale(0.2); opacity: 0; }
+}
+
+/* each sort of file has its colour: its tint, its icon, its tools */
+[data-sort="folder"] { --sort: #fbbf24; }
+[data-sort="image"] { --sort: #34d399; }
+[data-sort="video"] { --sort: #f472b6; }
+[data-sort="audio"] { --sort: #a78bfa; }
+[data-sort="archive"] { --sort: #fb923c; }
+[data-sort="doc"] { --sort: #60a5fa; }
+[data-sort="code"] { --sort: #22d3ee; }
+[data-sort="app"] { --sort: #94a3b8; }
+[data-sort="other"] { --sort: #cbd5e1; }
+
+/* the files on the left, the tools for them on the right, a line under both */
+.island-bench {
+  position: relative;
+  display: grid;
+  height: 100%;
+  grid-template-columns: 176px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 6px;
+}
+
+.island-bench-files,
+.island-bench-tools {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+.island-bench-tools {
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.island-bench-head {
+  display: flex;
+  flex: none;
+  height: 22px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-inline-start: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.42);
+  white-space: nowrap;
+}
+.island-bench-head b {
+  margin-inline-start: 3px;
+  color: rgba(255, 255, 255, 0.85);
+}
+.island-bench-link {
+  margin-inline-start: 8px;
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.island-bench-link:hover { text-decoration: underline; }
+
+.island-bench-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 22px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.55);
+  transition: background 160ms ease, color 160ms ease, transform 200ms cubic-bezier(0.3, 1.5, 0.4, 1);
+}
+.island-bench-icon:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, 0.12); }
+.island-bench-icon:active:not(:disabled) { transform: scale(0.86); }
+.island-bench-icon:disabled { opacity: 0.35; }
+
+/* ---- the files */
+.island-bench-list {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
+}
+.island-bench-list::-webkit-scrollbar { display: none; }
+
+.island-bench-file {
+  position: relative;
+  display: flex;
+  flex: none;
+  height: 38px;
+  align-items: center;
+  gap: 7px;
+  overflow: hidden;
+  padding: 0 4px 0 6px;
+  border-radius: 12px;
+  cursor: default;
+  transition:
+    background 180ms ease,
+    box-shadow 180ms ease,
+    opacity 200ms ease,
+    height 240ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.island-bench-file:hover { background: rgba(255, 255, 255, 0.06); }
+.island-bench-file:active .island-bench-art { transform: scale(0.92); }
+.island-bench-file.is-on {
+  background: color-mix(in srgb, var(--accent) 17%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.island-bench-file.is-gone { opacity: 0.45; }
+.island-bench-file.is-gone .island-bench-name { text-decoration: line-through; }
+
+/* arriving: slides in, one after another; a file a tool made glows once */
+.island-bench-file.is-fresh {
+  animation: island-bench-in 480ms cubic-bezier(0.3, 1.3, 0.45, 1) both;
+  animation-delay: calc(var(--i) * 45ms);
+}
+.island-bench-file.is-fresh.is-made {
+  animation:
+    island-bench-in 480ms cubic-bezier(0.3, 1.3, 0.45, 1) both,
+    island-bench-glow 1400ms ease-out 300ms;
+}
+@keyframes island-bench-in {
+  from { opacity: 0; transform: translateY(-10px) scale(0.94); }
+}
+@keyframes island-bench-glow {
+  0% { box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 18px -2px var(--accent); }
+}
+/* taken off: it slides away and the list closes up */
+.island-bench-file.is-leaving {
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-14px);
+  transition: height 240ms cubic-bezier(0.4, 0, 0.2, 1), opacity 160ms ease, transform 200ms ease;
+}
+/* a tool is working on it */
+.island-bench-file.is-busy::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.13) 50%, transparent 70%);
+  background-size: 220% 100%;
+  animation: island-bench-shimmer 1.1s linear infinite;
+}
+@keyframes island-bench-shimmer {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+
+/* the round tick that says it is picked */
+.island-bench-pick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  color: transparent;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.2);
+  transition: background 180ms ease, box-shadow 180ms ease, color 180ms ease;
+}
+.island-bench-pick svg { transform: scale(0.3); transition: transform 300ms cubic-bezier(0.3, 1.8, 0.4, 1); }
+.island-bench-file:hover .island-bench-pick { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.4); }
+.island-bench-file.is-on .island-bench-pick {
+  color: #fff;
+  background: var(--accent);
+  box-shadow: none;
+}
+.island-bench-file.is-on .island-bench-pick svg { transform: scale(1); }
+
+.island-bench-art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 9px;
+  color: var(--sort);
+  background:
+    radial-gradient(120% 90% at 30% 10%, color-mix(in srgb, var(--sort) 30%, transparent), transparent 70%),
+    color-mix(in srgb, var(--sort) 12%, rgba(255, 255, 255, 0.03));
+  transition: transform 200ms cubic-bezier(0.3, 1.5, 0.4, 1);
+}
+.island-bench-art img {
+  max-width: 22px;
+  max-height: 22px;
+  object-fit: contain;
+}
+.island-bench-art.is-photo img {
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.island-bench-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+.island-bench-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+.island-bench-meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.4);
+}
+.island-bench-meta > span + span:not(.island-bench-tag)::before {
+  content: "·";
+  margin-inline-end: 5px;
+}
+.island-bench-tag {
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  color: color-mix(in srgb, var(--accent) 70%, #fff);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.island-bench-tag.is-saved {
+  color: #4ade80;
+  background: rgba(74, 222, 128, 0.15);
+}
+
+.island-bench-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.6);
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 150ms ease, transform 200ms cubic-bezier(0.3, 1.5, 0.4, 1), background 150ms ease;
+}
+.island-bench-file:hover .island-bench-x { opacity: 1; transform: none; }
+.island-bench-x:hover { color: #fff; background: rgba(255, 255, 255, 0.14); }
+
+/* ---- the tools */
+.island-bench-grid {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 30px;
+  align-content: start;
+  gap: 5px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent);
+}
+.island-bench-grid::-webkit-scrollbar { display: none; }
+
+.island-bench-tool {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 7px 0 4px;
+  border-radius: 10px;
+  text-align: start;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.055);
+  animation: island-bench-tool-in 360ms cubic-bezier(0.3, 1.4, 0.45, 1) both;
+  animation-delay: calc(var(--i) * 30ms);
+  transition: background 160ms ease, color 160ms ease, transform 200ms cubic-bezier(0.3, 1.5, 0.4, 1), opacity 160ms ease;
+}
+@keyframes island-bench-tool-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.95); }
+}
+.island-bench-tool:hover:not(:disabled) {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.11);
+}
+.island-bench-tool:hover:not(:disabled) .island-bench-tool-icon { transform: rotate(-8deg) scale(1.08); }
+.island-bench-tool:active:not(:disabled) { transform: scale(0.95); }
+.island-bench-tool:disabled { opacity: 0.35; }
+.island-bench-tool.is-working {
+  color: #fff;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.island-bench-tool-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  color: var(--sort, rgba(255, 255, 255, 0.85));
+  background: color-mix(in srgb, var(--sort, #fff) 15%, transparent);
+  transition: transform 260ms cubic-bezier(0.3, 1.6, 0.4, 1);
+}
+.island-bench-more {
+  flex: none;
+  margin-inline-start: auto;
+  margin-inline-end: -3px;
+  color: rgba(255, 255, 255, 0.4);
+}
+/* which of the files the tools under it are for */
+.island-bench-group {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: end;
+  padding: 0 4px 1px;
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.38);
+  animation: island-bench-tool-in 360ms cubic-bezier(0.3, 1.4, 0.45, 1) both;
+  animation-delay: calc(var(--i) * 30ms);
+}
+
+.island-bench-hint {
+  grid-column: 1 / -1;
+  padding: 6px 4px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+/* what works on any file, a row of buttons under the special tools */
+.island-bench-dock {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-around;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  animation: island-bench-tool-in 360ms cubic-bezier(0.3, 1.4, 0.45, 1) both;
+}
+
+/* ---- the line under both */
+.island-bench-status {
+  display: flex;
+  height: 22px;
+  grid-column: 1 / -1;
+  align-items: center;
+  padding: 0 4px;
+}
+.island-bench-note {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  animation: island-bench-note 320ms cubic-bezier(0.3, 1.3, 0.4, 1);
+}
+.island-bench-note.is-good { color: #fff; }
+.island-bench-note.is-good > svg { flex: none; color: #4ade80; }
+.island-bench-note.is-bad { color: rgb(252 165 165 / 0.95); }
+.island-bench-note.is-bad > svg { flex: none; }
+.island-bench-note.is-plain { color: rgba(255, 255, 255, 0.6); }
+.island-bench-note.is-hint { font-weight: 500; color: rgba(255, 255, 255, 0.32); }
+@keyframes island-bench-note {
+  from { opacity: 0; transform: translateY(5px); }
+}
+.island-bench-next {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  margin-inline-start: auto;
+  padding-inline-start: 10px;
+}
+.island-bench-next button {
+  font-weight: 700;
+  color: var(--accent);
+}
+.island-bench-next button:hover { text-decoration: underline; }
+
+/* ---- nothing on the workbench yet */
+.island-bench-empty {
+  display: flex;
+  height: 100%;
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  gap: 14px;
+}
+.island-bench-well {
+  display: flex;
+  width: 178px;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 12px;
+  border-radius: 20px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.15);
+  background: radial-gradient(100% 80% at 50% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 75%);
+}
+.island-bench-well-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 3px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 6px 20px -6px var(--accent);
+  animation: island-bench-bob 2.4s ease-in-out infinite;
+}
+.island-bench-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  margin-top: 6px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  transition: background 160ms ease, transform 200ms cubic-bezier(0.3, 1.5, 0.4, 1);
+}
+.island-bench-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.17); }
+.island-bench-btn:active:not(:disabled) { transform: scale(0.94); }
+.island-bench-can {
+  display: grid;
+  grid-auto-rows: 25px;
+  gap: 3px;
+}
+.island-bench-can-item {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border-radius: 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.045);
+  animation: island-bench-tool-in 420ms cubic-bezier(0.3, 1.4, 0.45, 1) both;
+  animation-delay: calc(80ms + var(--i) * 50ms);
+}
+.island-bench-can-item svg { flex: none; color: var(--sort); }
+
+/* ---- files being dragged over */
+.island-bench-drop {
+  position: absolute;
+  inset: -4px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 18px;
+  text-align: center;
+  border-radius: 22px;
+  background: radial-gradient(90% 120% at 50% 0%, color-mix(in srgb, var(--accent) 22%, transparent), rgba(0, 0, 0, 0.92) 70%);
+  backdrop-filter: blur(6px);
+  animation: island-bench-drop-in 320ms cubic-bezier(0.3, 1.3, 0.4, 1);
+}
+@keyframes island-bench-drop-in {
+  from { opacity: 0; transform: scale(0.96); }
+}
+/* a light running round the edge */
+@property --island-spin {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.island-bench-drop-ring {
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--island-spin), transparent 0 55%, var(--accent) 75%, #fff 80%, var(--accent) 85%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: island-bench-spin 2.2s linear infinite;
+}
+.island-bench-drop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.5px dashed rgba(255, 255, 255, 0.14);
+}
+@keyframes island-bench-spin {
+  to { --island-spin: 360deg; }
+}
+.island-bench-drop-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent), 0 8px 24px -6px var(--accent);
+  animation: island-bench-bob 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes island-bench-bob {
+  50% { transform: translateY(4px); }
+}
+.island-bench-drop-names {
+  display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+.island-bench-chip {
+  display: inline-flex;
+  max-width: 130px;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.09);
+  animation: island-bench-chip 420ms cubic-bezier(0.3, 1.5, 0.4, 1) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+.island-bench-chip i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--sort, #fff);
+}
+.island-bench-chip.is-more { color: rgba(255, 255, 255, 0.55); }
+@keyframes island-bench-chip {
+  from { opacity: 0; transform: translateY(-8px) scale(0.85); }
+}
+
+/* ---- menus */
+.island-bench-menu {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  min-width: 170px;
+  max-width: 230px;
+  flex-direction: column;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(28, 28, 30, 0.97);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 14px 34px -8px rgba(0, 0, 0, 0.8);
+  transform-origin: top left;
+  animation: island-bench-menu 220ms cubic-bezier(0.3, 1.4, 0.4, 1);
+}
+@keyframes island-bench-menu {
+  from { opacity: 0; transform: scale(0.9) translateY(-4px); }
+}
+.island-bench-menu-title {
+  padding: 4px 9px 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.4);
+}
+.island-bench-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 9px;
+  text-align: start;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+}
+.island-bench-menu-row svg { flex: none; color: rgba(255, 255, 255, 0.55); }
+.island-bench-menu-row:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+.island-bench-menu-row:hover svg { color: #fff; }
+.island-bench-menu-row.is-danger:hover { color: #fca5a5; background: rgba(248, 113, 113, 0.14); }
+.island-bench-menu-row.is-danger:hover svg { color: #fca5a5; }
+
+[data-reduce] .island-bench-drop-icon,
+[data-reduce] .island-bench-drop-ring,
+[data-reduce] .island-bench-well-icon,
+[data-reduce] .island-bench-file.is-busy::after { animation: none; }
+[data-reduce] .island-bench-file,
+[data-reduce] .island-bench-tool,
+[data-reduce] .island-bench-can-item,
+[data-reduce] .island-bench-chip,
+[data-reduce] .island-bench-menu,
+[data-reduce] .island-bench-drop,
+[data-reduce] .island-bench-dock { animation-duration: 1ms; animation-delay: 0ms; }

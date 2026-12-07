@@ -7,6 +7,14 @@
 //! cursor events back on only while the pointer is actually over the island.
 //! The same thread tells the page when a full-screen app takes over, and
 //! when something new lands on the clipboard.
+//!
+//! While a mouse button that went down somewhere else is held, the drop zone
+//! the page reports (a strip along the top edge, wider than the pill) takes
+//! the pointer too. That is how a file dragged up from Explorer reaches the
+//! island at all: a window that ignores the cursor is no drop target either.
+//! A drag that carries nothing (a window being moved, text being selected)
+//! never sees the difference, because the window under the press keeps the
+//! mouse for as long as the button is down.
 
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -43,7 +51,19 @@ pub struct Rect {
     h: f64,
 }
 
+impl Rect {
+    fn holds(&self, x: f64, y: f64) -> bool {
+        x >= self.x && x <= self.x + self.w && y >= self.y && y <= self.y + self.h
+    }
+}
+
 fn shape() -> &'static Mutex<Option<Rect>> {
+    static S: OnceLock<Mutex<Option<Rect>>> = OnceLock::new();
+    S.get_or_init(|| Mutex::new(None))
+}
+
+/// Where a file can be dropped on the workbench; `None` while it is off.
+fn drop_zone() -> &'static Mutex<Option<Rect>> {
     static S: OnceLock<Mutex<Option<Rect>>> = OnceLock::new();
     S.get_or_init(|| Mutex::new(None))
 }
@@ -64,14 +84,23 @@ fn ensure_watcher(app: AppHandle) {
 #[tauri::command]
 pub fn island_ready(app: AppHandle) {
     RESYNC.store(true, Ordering::SeqCst);
+    // a new page may sit in new webview windows: catch drops on those too
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        drops::install(&handle);
+    });
     ensure_watcher(app);
 }
 
-/// The page reports where the island is; `None` while it is hidden.
+/// The page reports where the island is, `None` while it is hidden, and
+/// where a dragged file may land on its workbench.
 #[tauri::command]
-pub fn island_hit(app: AppHandle, rect: Option<Rect>) {
+pub fn island_hit(app: AppHandle, rect: Option<Rect>, zone: Option<Rect>) {
     if let Ok(mut s) = shape().lock() {
         *s = rect;
+    }
+    if let Ok(mut z) = drop_zone().lock() {
+        *z = zone;
     }
     ensure_watcher(app);
 }
@@ -85,6 +114,15 @@ pub fn island_clipboard(on: bool) {
 fn watch(app: AppHandle) {
     let mut ignoring: Option<bool> = None;
     let mut inside = false;
+    // the primary button, and whether it went down on the island itself
+    let mut held = false;
+    let mut pressed_inside = false;
+    // the thread of the window the button went down on: a drag starts there
+    let mut pressed_on = 0u32;
+    // a file drag from somewhere else is over the drop zone or the island
+    let mut near = false;
+    // whether the webview is off for input, so drops land on the window
+    let mut shielded = false;
     let mut fullscreen: Option<bool> = None;
     let mut volume: Option<crate::audio::Volume> = None;
     let mut probe = VolumeProbe::default();
@@ -102,6 +140,8 @@ fn watch(app: AppHandle) {
             // closed from settings; start from scratch if it comes back
             ignoring = None;
             inside = false;
+            near = false;
+            shielded = false;
             fullscreen = None;
             volume = None;
             mic = None;
@@ -124,18 +164,47 @@ fn watch(app: AppHandle) {
         // while text is being picked off the screen, nothing here is hovered
         let picking = crate::screen::picking();
         let rect = shape().lock().ok().and_then(|s| *s).filter(|_| !picking);
-        let now_inside = match (rect, win.outer_position(), win.scale_factor(), app.cursor_position()) {
-            (Some(r), Ok(origin), Ok(scale), Ok(cursor)) => {
-                let x = (cursor.x - origin.x as f64) / scale;
-                let y = (cursor.y - origin.y as f64) / scale;
-                x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h
-            }
-            _ => false,
+        let zone = drop_zone().lock().ok().and_then(|z| *z).filter(|_| !picking);
+        let at = match (win.outer_position(), win.scale_factor(), app.cursor_position()) {
+            (Ok(origin), Ok(scale), Ok(cursor)) => Some((
+                (cursor.x - origin.x as f64) / scale,
+                (cursor.y - origin.y as f64) / scale,
+            )),
+            _ => None,
         };
+        let now_inside = matches!((rect, at), (Some(r), Some((x, y))) if r.holds(x, y));
 
-        if ignoring != Some(!now_inside) {
-            let _ = win.set_ignore_cursor_events(!now_inside);
-            ignoring = Some(!now_inside);
+        // a drag that started somewhere else may be carrying files up here
+        let down = primary_button_down();
+        if down && !held {
+            pressed_inside = now_inside;
+            pressed_on = thread_under_cursor();
+        }
+        held = down;
+        let dragging_in = held
+            && !pressed_inside
+            && matches!((zone, at), (Some(z), Some((x, y))) if z.holds(x, y));
+
+        // Only a real drag-and-drop counts as files on their way: a window
+        // being moved or text being selected must not open the workbench.
+        let carrying = held
+            && !pressed_inside
+            && (dragging_in || now_inside)
+            && (drag_and_drop_running(pressed_on) || drag_and_drop_running(0));
+        if carrying != near {
+            near = carrying;
+            let _ = win.emit_to(LABEL, "island:drag-near", near);
+        }
+
+        if near != shielded {
+            shielded = near;
+            drops::shield(&win, shielded);
+        }
+
+        let hittable = now_inside || dragging_in;
+        if ignoring != Some(!hittable) {
+            let _ = win.set_ignore_cursor_events(!hittable);
+            ignoring = Some(!hittable);
         }
         if now_inside != inside {
             inside = now_inside;
@@ -197,6 +266,219 @@ fn watch(app: AppHandle) {
             }
         }
     }
+}
+
+/// The thread behind the window under the pointer; 0 if there is none.
+#[cfg(windows)]
+fn thread_under_cursor() -> u32 {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowThreadProcessId, WindowFromPoint};
+    let mut at = POINT::default();
+    if unsafe { GetCursorPos(&mut at) }.is_err() {
+        return 0;
+    }
+    unsafe { GetWindowThreadProcessId(WindowFromPoint(at), None) }
+}
+
+#[cfg(not(windows))]
+fn thread_under_cursor() -> u32 {
+    0
+}
+
+/// Whether `thread` (the foreground one for 0) is in the middle of a
+/// drag-and-drop. While one runs, that thread's mouse is held by OLE's own
+/// hidden window, the same in Explorer, browsers and everything else that
+/// drags files.
+#[cfg(windows)]
+fn drag_and_drop_running(thread: u32) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetGUIThreadInfo, GUITHREADINFO};
+    let mut info = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+    if unsafe { GetGUIThreadInfo(thread, &mut info) }.is_err() || info.hwndCapture.is_invalid() {
+        return false;
+    }
+    let mut name = [0u16; 64];
+    let n = unsafe { GetClassNameW(info.hwndCapture, &mut name) } as usize;
+    String::from_utf16_lossy(&name[..n]) == "CLIPBRDWNDCLASS"
+}
+
+#[cfg(not(windows))]
+fn drag_and_drop_running(_thread: u32) -> bool {
+    false
+}
+
+/// Files dragged over the island, as its drop target saw them.
+#[derive(Clone, serde::Serialize)]
+struct FileDrag {
+    kind: &'static str,
+    paths: Vec<String>,
+}
+
+/// The island's own drop target. The webview's, which Tauri installs, never
+/// hears a drag that comes in through a window that was click-through until a
+/// moment ago, so the island registers its own on every window of its own
+/// that the drag can land on, and tells the page what it sees.
+#[cfg(windows)]
+mod drops {
+    use std::cell::Cell;
+
+    use tauri::{AppHandle, Emitter, Manager};
+    use windows::core::{implement, Ref, Result, BOOL};
+    use windows::Win32::Foundation::{HWND, LPARAM, POINTL};
+    use windows::Win32::System::Com::{IDataObject, DVASPECT_CONTENT, FORMATETC, TYMED_HGLOBAL};
+    use windows::Win32::System::Ole::{
+        IDropTarget, IDropTarget_Impl, RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop, CF_HDROP, DROPEFFECT,
+        DROPEFFECT_COPY, DROPEFFECT_NONE,
+    };
+    use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
+    use windows::Win32::System::Threading::GetCurrentProcessId;
+    use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
+    use windows::Win32::UI::WindowsAndMessaging::{EnumChildWindows, GetWindowThreadProcessId};
+
+    use super::{FileDrag, LABEL};
+
+    #[implement(IDropTarget)]
+    struct Target {
+        app: AppHandle,
+        /// whether what is being dragged has files in it
+        files: Cell<bool>,
+    }
+
+    impl Target {
+        fn tell(&self, kind: &'static str, paths: Vec<String>) {
+            let _ = self.app.emit_to(LABEL, "island:files", FileDrag { kind, paths });
+        }
+    }
+
+    fn paths_in(data: Ref<'_, IDataObject>) -> Vec<String> {
+        let Some(data) = data.as_ref() else { return Vec::new() };
+        let format = FORMATETC {
+            cfFormat: CF_HDROP.0,
+            ptd: std::ptr::null_mut(),
+            dwAspect: DVASPECT_CONTENT.0,
+            lindex: -1,
+            tymed: TYMED_HGLOBAL.0 as u32,
+        };
+        let Ok(mut medium) = (unsafe { data.GetData(&format) }) else { return Vec::new() };
+        let mut out = Vec::new();
+        unsafe {
+            let drop = HDROP(medium.u.hGlobal.0);
+            for i in 0..DragQueryFileW(drop, u32::MAX, None) {
+                let len = DragQueryFileW(drop, i, None) as usize;
+                let mut buf = vec![0u16; len + 1];
+                DragQueryFileW(drop, i, Some(&mut buf));
+                out.push(String::from_utf16_lossy(&buf[..len]));
+            }
+            ReleaseStgMedium(&mut medium);
+        }
+        out
+    }
+
+    fn effect(files: bool) -> DROPEFFECT {
+        if files { DROPEFFECT_COPY } else { DROPEFFECT_NONE }
+    }
+
+    impl IDropTarget_Impl for Target_Impl {
+        fn DragEnter(&self, data: Ref<'_, IDataObject>, _: MODIFIERKEYS_FLAGS, _: &POINTL, out: *mut DROPEFFECT) -> Result<()> {
+            let paths = paths_in(data);
+            self.files.set(!paths.is_empty());
+            unsafe { *out = effect(!paths.is_empty()) };
+            if !paths.is_empty() {
+                self.tell("enter", paths);
+            }
+            Ok(())
+        }
+
+        fn DragOver(&self, _: MODIFIERKEYS_FLAGS, _: &POINTL, out: *mut DROPEFFECT) -> Result<()> {
+            unsafe { *out = effect(self.files.get()) };
+            Ok(())
+        }
+
+        fn DragLeave(&self) -> Result<()> {
+            if self.files.replace(false) {
+                self.tell("leave", Vec::new());
+            }
+            Ok(())
+        }
+
+        fn Drop(&self, data: Ref<'_, IDataObject>, _: MODIFIERKEYS_FLAGS, _: &POINTL, out: *mut DROPEFFECT) -> Result<()> {
+            self.files.set(false);
+            let paths = paths_in(data);
+            unsafe { *out = effect(!paths.is_empty()) };
+            self.tell(if paths.is_empty() { "leave" } else { "drop" }, paths);
+            Ok(())
+        }
+    }
+
+    /// While files are carried over the island, its webview is switched off
+    /// for input. The webview's own windows live in the browser process and
+    /// turn external drops away, and a drag is offered to the first window
+    /// under the pointer that takes drops; a disabled window is passed over,
+    /// so the drag reaches the island's own window and the target on it.
+    pub fn shield(win: &tauri::WebviewWindow, on: bool) {
+        use windows::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindow, GW_CHILD, GW_HWNDNEXT};
+        let Ok(top) = win.hwnd().map(|h| HWND(h.0 as _)) else { return };
+        let me = unsafe { GetCurrentProcessId() };
+        let mut child = unsafe { GetWindow(top, GW_CHILD) }.ok();
+        while let Some(h) = child {
+            let mut pid = 0;
+            unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+            if pid == me {
+                let _ = unsafe { EnableWindow(h, !on) };
+            }
+            child = unsafe { GetWindow(h, GW_HWNDNEXT) }.ok();
+        }
+    }
+
+    /// Put the island's drop target on its window and on every child window
+    /// this process owns. Runs on the window's own thread, where OLE lives.
+    pub fn install(app: &AppHandle) {
+        let Some(win) = app.get_webview_window(LABEL) else { return };
+        // Tauri's window handle comes from its own copy of the windows crate
+        let Ok(top) = win.hwnd().map(|h| HWND(h.0 as _)) else { return };
+        let target: IDropTarget = Target { app: app.clone(), files: Cell::new(false) }.into();
+        let mut windows = vec![top];
+        unsafe extern "system" fn collect(h: HWND, list: LPARAM) -> BOOL {
+            unsafe { (*(list.0 as *mut Vec<HWND>)).push(h) };
+            true.into()
+        }
+        unsafe {
+            let _ = EnumChildWindows(Some(top), Some(collect), LPARAM(&mut windows as *mut _ as isize));
+        }
+        let me = unsafe { GetCurrentProcessId() };
+        for h in windows {
+            let mut pid = 0;
+            unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+            if pid != me {
+                continue;
+            }
+            unsafe {
+                let _ = RevokeDragDrop(h);
+                let _ = RegisterDragDrop(h, &target);
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod drops {
+    pub fn install(_app: &tauri::AppHandle) {}
+    pub fn shield(_win: &tauri::WebviewWindow, _on: bool) {}
+}
+
+/// The button that clicks, whichever physical one that is on this mouse.
+#[cfg(windows)]
+fn primary_button_down() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
+    // GetAsyncKeyState reads the physical buttons
+    let key = if unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0 { VK_RBUTTON } else { VK_LBUTTON };
+    (unsafe { GetAsyncKeyState(key.0 as i32) } as u16 & 0x8000) != 0
+}
+
+#[cfg(not(windows))]
+fn primary_button_down() -> bool {
+    false
 }
 
 /// Windows' own "do not disturb" signal: a full-screen app, a Direct3D game or

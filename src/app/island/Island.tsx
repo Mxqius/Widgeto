@@ -5,7 +5,7 @@ import {
 } from "@/shared/ipc/commands";
 import type { Mic } from "@/shared/ipc/capture";
 import {
-  ISLAND_EVT, ISLAND_SIDE_PAD, ISLAND_WINDOW, type CaptureAct, type Clip, type FoundText, type Privacy,
+  ISLAND_EVT, ISLAND_SIDE_PAD, ISLAND_WINDOW, type CaptureAct, type Clip, type FileDrag, type FoundText, type Privacy,
 } from "@/shared/island/protocol";
 import type { CaptureOptions, IslandAlign } from "@/shared/types/settings";
 import { isTauri } from "@/shared/lib/env";
@@ -32,6 +32,7 @@ import { digits, t, useT } from "./i18n";
 import { fmtNumber } from "@/shared/i18n/format";
 import { getLang, isRtl } from "@/shared/i18n/locale";
 import { FOCUS_DONE_EVT, INBOX_EVT } from "@/shared/widgets/inbox";
+import { SAMPLE_DROP, useWorkbench } from "./data/useWorkbench";
 import { RestEffect } from "@/shared/island/RestEffect";
 
 type Mode = "hidden" | "tucked" | "idle" | "media" | "timer" | "rec" | "volume" | "toast" | "expanded";
@@ -66,6 +67,10 @@ const CAPTURE_OPEN: Record<CaptureView, Shape> = {
   recent: { w: 468, h: 320, r: 40 },
 };
 const MIXER_OPEN: Shape = { w: 468, h: 340, r: 40 };
+/** The workbench: the files on one side, the tools for them on the other. */
+const WORKBENCH_OPEN: Shape = { w: 468, h: 286, r: 40 };
+/** How far below the top edge a file being dragged up is caught, in island units. */
+const DROP_REACH = 72;
 /** A pop-out with more than one button. */
 const TOAST_WIDE: Shape = { w: 430, h: 70, r: 34 };
 
@@ -189,9 +194,13 @@ export default function Island() {
   // It is asked as the island opens, so the open island is drawn once, on the
   // right tab, instead of on the last one and then again on the right one.
   const pickTab = useRef<() => Tab | null>(() => null);
+  // a file is being dragged over the island: it opens on the workbench to take it
+  const [dropping, setDropping] = useState(false);
+  const droppingRef = useRef(dropping);
+  droppingRef.current = dropping;
   const expand = useCallback(() => {
     if (expandedRef.current) return;
-    const next = pickTab.current();
+    const next = droppingRef.current ? "workbench" : pickTab.current();
     if (next) setTab(next);
     setExpanded(true);
   }, []);
@@ -290,6 +299,71 @@ export default function Island() {
     setExpanded(false);
   }, []);
 
+  /* ------------------------------------------------------------ workbench */
+  const bench = useWorkbench();
+  const benchOn = tabs.includes("workbench");
+  // what is being dragged over, once the island's drop target has seen it
+  const [incoming, setIncoming] = useState<string[]>([]);
+  const addRef = useRef(bench.add);
+  addRef.current = bench.add;
+  const takeDrop = useCallback((paths: string[]) => {
+    setDropping(false);
+    setIncoming([]);
+    if (!paths.length) return;
+    addRef.current(paths);
+    // the pointer is resting on the island now: stay open on the workbench
+    setTab("workbench");
+    setHoverHold(false);
+    setClicked(true);
+  }, []);
+  const startDrop = useCallback(() => {
+    setTab("workbench");
+    setDropping(true);
+  }, []);
+  const endDrop = useCallback(() => {
+    setDropping(false);
+    setIncoming([]);
+  }, []);
+  const benchOnRef = useRef(benchOn);
+  benchOnRef.current = benchOn;
+  // The native watcher sees a drag-and-drop coming up to the top edge before
+  // the drop target does: open on the workbench right away, so there is
+  // somewhere to drop without ever reaching for the tab.
+  useTauriEvent<boolean>(ISLAND_EVT.dragNear, (near) => {
+    if (!benchOnRef.current) return;
+    if (near) startDrop();
+    else endDrop();
+  });
+  useTauriEvent<FileDrag>(ISLAND_EVT.files, (d) => {
+    if (!benchOnRef.current) return;
+    // text or a link carries no paths; only files go on the workbench
+    if (d.kind === "enter") {
+      if (d.paths.length) {
+        setIncoming(d.paths);
+        startDrop();
+      }
+    } else if (d.kind === "drop") takeDrop(d.paths);
+    else endDrop();
+  });
+  // the browser preview has nothing to drag; DevPanel pretends
+  const simulateDrop = useCallback(() => {
+    startDrop();
+    setTimeout(() => setIncoming(SAMPLE_DROP), 500);
+    setTimeout(() => takeDrop(SAMPLE_DROP), 1900);
+  }, [startDrop, takeDrop]);
+
+  const askAboutFile = useCallback(
+    (name: string, text: string) => {
+      setTab("ask");
+      setAskHold(true);
+      ask.ask(
+        `Here is the file "${name}":\n\n${text}\n\nTell me briefly what this is and what is in it.`,
+        t("About {name}", { name }),
+      );
+    },
+    [ask],
+  );
+
   // a pop-out with a button is there to be pressed: resting on it must not
   // swap it for the open island, though a click beside the button still does
   const [offering, setOffering] = useState(false);
@@ -318,8 +392,9 @@ export default function Island() {
   const byPointer = clickOnly ? clicked && hover : hover && !hoverHold && (!offering || clicked);
   // folded out of the way while text is picked off the screen
   const [picking, setPicking] = useState(false);
-  const want = (byPointer || pinned) && !tucked && !picking;
-  const openDelay = clickOnly ? 0 : cfg.openDelay;
+  // a file dragged up opens even the tucked island, and at once
+  const want = (((byPointer || pinned) && !tucked) || dropping) && !picking;
+  const openDelay = clickOnly || dropping ? 0 : cfg.openDelay;
   useEffect(() => {
     const t = setTimeout(() => (want ? expand() : setExpanded(false)), want ? openDelay : CLOSE_DELAY);
     return () => clearTimeout(t);
@@ -599,6 +674,8 @@ export default function Island() {
         ? CAPTURE_OPEN[captureView]
       : mode === "expanded" && tab === "mixer"
         ? MIXER_OPEN
+      : mode === "expanded" && tab === "workbench"
+        ? WORKBENCH_OPEN
       : mode === "toast" && (toast?.actions?.length ?? 0) > 1
         ? TOAST_WIDE
       : mode === "expanded" && tab === "radio"
@@ -645,7 +722,13 @@ export default function Island() {
   const shapeRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
   const earsRef = useRef<HTMLDivElement>(null);
-  useHitReport({ live, mode, shape, x, pairW, top, ear, scale, resizing, shapeRef, bubbleRef });
+  // where a file dragged up from anywhere is caught: a strip along the top
+  // edge as wide as the open workbench, so it need not land on the pill itself
+  const zone = useMemo(
+    () => (benchOn && mode !== "hidden" ? { x: leftOf(cfg.align, WORKBENCH_OPEN.w, room.w), w: WORKBENCH_OPEN.w, h: top + DROP_REACH } : null),
+    [benchOn, mode, cfg.align, room.w, top],
+  );
+  useHitReport({ live, mode, shape, x, pairW, top, ear, scale, resizing, zone, shapeRef, bubbleRef });
   // glass only shows through a translucent island, and never under a tucked handle
   const glassy = live && cfg.blur && cfg.opacity < 1 && mode !== "hidden" && mode !== "tucked";
   useIslandGlass(glassy, notch, scale, shapeRef, earsRef);
@@ -693,6 +776,14 @@ export default function Island() {
     onAskFocus,
     onClose: closeAsk,
     onReadScreen: () => void readScreen(true),
+    workbench: {
+      bench,
+      dropping,
+      incoming,
+      canAsk: tabs.includes("ask"),
+      onAsk: askAboutFile,
+      shotFolder: cfg.capture.shotFolder || null,
+    },
   });
 
   let content: ReactNode;
@@ -935,7 +1026,7 @@ export default function Island() {
       )}
 
       {simulate && import.meta.env.DEV && (
-        <DevPanel push={push} simulate={simulate} nudge={volume.nudge} openAsk={openAsk} tuck={() => setTucked(!tucked)} readImage={readImage} cap={cap} />
+        <DevPanel push={push} simulate={simulate} nudge={volume.nudge} openAsk={openAsk} tuck={() => setTucked(!tucked)} readImage={readImage} cap={cap} drop={simulateDrop} />
       )}
     </div>
   );
@@ -1179,7 +1270,7 @@ function usePresenceTriggers({ allow, push, privacy, caps, mic }: {
  * turned into window pixels on the way out. While the chat is being dragged
  * bigger the whole window counts, so the drag never falls through.
  */
-function useHitReport({ live, mode, shape, x, pairW, top, ear, scale, resizing, shapeRef, bubbleRef }: {
+function useHitReport({ live, mode, shape, x, pairW, top, ear, scale, resizing, zone, shapeRef, bubbleRef }: {
   live: boolean;
   mode: Mode;
   shape: Shape;
@@ -1191,6 +1282,8 @@ function useHitReport({ live, mode, shape, x, pairW, top, ear, scale, resizing, 
   ear: number;
   scale: number;
   resizing: boolean;
+  /** where a dragged file is caught, in island units from the top edge; null while the workbench is off */
+  zone: { x: number; w: number; h: number } | null;
   shapeRef: React.RefObject<HTMLDivElement | null>;
   bubbleRef: React.RefObject<HTMLDivElement | null>;
 }) {
@@ -1221,13 +1314,19 @@ function useHitReport({ live, mode, shape, x, pairW, top, ear, scale, resizing, 
           const pad = tuck ? 6 : 4;
           rect = { x: Math.round(x0 - pad), y: 0, w: Math.round(x1 - x0 + pad * 2), h: Math.round(y1 + pad) };
         }
-        const sig = JSON.stringify(rect);
+        const drop = zone && {
+          x: Math.round(zone.x * scale),
+          y: 0,
+          w: Math.round(zone.w * scale),
+          h: Math.round(zone.h * scale),
+        };
+        const sig = JSON.stringify([rect, drop]);
         if (sig === last.current) return;
         last.current = sig;
-        void invoke("island_hit", { rect }).catch(() => {});
+        void invoke("island_hit", { rect, zone: drop }).catch(() => {});
       });
     },
-    [live, mode, shape, x, pairW, top, ear, scale, resizing, shapeRef, bubbleRef],
+    [live, mode, shape, x, pairW, top, ear, scale, resizing, zone, shapeRef, bubbleRef],
   );
 
   useEffect(() => {
@@ -1391,8 +1490,10 @@ async function readText(
 }
 
 /** Browser-only: fire each kind of pop-out to look at it. */
-function DevPanel({ push, simulate, nudge, openAsk, tuck, readImage, cap }: {
+function DevPanel({ push, simulate, nudge, openAsk, tuck, readImage, cap, drop }: {
   cap: CaptureCtl;
+  /** pretend files are dragged over the island, then dropped */
+  drop: () => void;
   push: (a: Omit<Activity, "id" | "at">) => void;
   readImage: () => void;
   simulate: Simulate;
@@ -1437,6 +1538,7 @@ function DevPanel({ push, simulate, nudge, openAsk, tuck, readImage, cap }: {
       <button onClick={() => simulate.setCaps((c) => !c)}>caps</button>
       <button onClick={openAsk}>ask</button>
       <button onClick={tuck}>tuck</button>
+      <button onClick={drop}>drop</button>
       <button onClick={() => simulate.setCfg((c) => ({ ...c, style: c.style === "notch" ? "pill" : "notch" }))}>
         shape
       </button>

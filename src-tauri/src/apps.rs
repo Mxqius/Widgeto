@@ -266,6 +266,13 @@ async fn favicon(host: &str) -> Option<String> {
 /// The shell's own icon for an app, file or folder, as a PNG data URL.
 #[cfg(windows)]
 fn shell_icon(target: &str, size: i32) -> Option<String> {
+    shell_picture(target, size, false)
+}
+
+/// What Explorer shows for a file: its icon, or with `thumbnail` the picture
+/// itself where there is one (photos, videos, documents with a preview).
+#[cfg(windows)]
+pub(crate) fn shell_picture(target: &str, size: i32, thumbnail: bool) -> Option<String> {
     use windows::core::HSTRING;
     use windows::Win32::Foundation::SIZE;
     use windows::Win32::Graphics::Gdi::DeleteObject;
@@ -276,9 +283,8 @@ fn shell_icon(target: &str, size: i32) -> Option<String> {
     unsafe {
         let factory: IShellItemImageFactory =
             SHCreateItemFromParsingName(&HSTRING::from(target), None).ok()?;
-        let bmp = factory
-            .GetImage(SIZE { cx: size, cy: size }, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK)
-            .ok()?;
+        let flags = if thumbnail { SIIGBF_BIGGERSIZEOK } else { SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK };
+        let bmp = factory.GetImage(SIZE { cx: size, cy: size }, flags).ok()?;
         let png = bitmap_to_png(bmp);
         let _ = DeleteObject(bmp.into());
         png.map(|bytes| format!("data:image/png;base64,{}", base64(&bytes)))
@@ -287,6 +293,11 @@ fn shell_icon(target: &str, size: i32) -> Option<String> {
 
 #[cfg(not(windows))]
 fn shell_icon(_target: &str, _size: i32) -> Option<String> {
+    None
+}
+
+#[cfg(not(windows))]
+pub(crate) fn shell_picture(_target: &str, _size: i32, _thumbnail: bool) -> Option<String> {
     None
 }
 
