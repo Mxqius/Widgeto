@@ -14,7 +14,22 @@ import { bindHotkey } from "./hotkeys";
  * window is the size of the island's largest shape and transparent around it;
  * the native watcher makes everything but the island itself click-through.
  */
-async function openIsland() {
+/**
+ * The open under way, if any. Two calls that overlap (React runs effects
+ * twice in development, settings can flip quickly) would both find no window
+ * and both make one: two islands stacked on each other, only one of which
+ * the native side knows by name.
+ */
+let opening: Promise<void> | null = null;
+
+function openIsland(): Promise<void> {
+  opening ??= openIslandNow().finally(() => {
+    opening = null;
+  });
+  return opening;
+}
+
+async function openIslandNow() {
   const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
   if (await WebviewWindow.getByLabel(ISLAND_LABEL)) return;
 
@@ -208,6 +223,8 @@ export const bindMicHotkey = (accelerator: string) =>
   bindHotkey("mic", accelerator, () => void muteMic().catch(() => {}));
 
 async function closeIsland() {
+  // never race an open that is still on its way
+  await opening?.catch(() => {});
   const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
   const w = await WebviewWindow.getByLabel(ISLAND_LABEL);
   await w?.close();
