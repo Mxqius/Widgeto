@@ -6,6 +6,8 @@ import type { SizeKey, WidgetInstance, WidgetKind } from "@/shared/types/widget"
 import type { Area } from "@/shared/desktop/area";
 import type { Profile } from "@/app/manager/desktop/profiles";
 import type { Station } from "@/shared/radio/protocol";
+import type { Repeat } from "@/shared/player/protocol";
+import type { EffectId, Sound } from "@/shared/player/effects";
 
 export interface WidgetsSlice {
   widgets: WidgetInstance[];
@@ -80,12 +82,40 @@ export interface RadioSlice {
   setRadio: (patch: Partial<RadioPrefs>) => void;
 }
 
+/**
+ * What the music player remembers between runs: the queue and where it was,
+ * and how it sounds. What is playing right now lives in the player.
+ */
+export interface PlayerPrefs {
+  queue: number[];
+  /** the queue in the order it was given, to go back to when shuffle is switched off */
+  order: number[];
+  index: number;
+  /** seconds into the song at `index` */
+  position: number;
+  playlistId: number | null;
+  shuffle: boolean;
+  repeat: Repeat;
+  /** 0 – 1 */
+  volume: number;
+  /** seconds */
+  crossfade: number;
+  effect: EffectId;
+  custom: Sound;
+}
+
+export interface PlayerSlice {
+  player: PlayerPrefs;
+  setPlayer: (patch: Partial<PlayerPrefs>) => void;
+}
+
 export type AppState = WidgetsSlice &
   MonitorsSlice &
   SettingsSlice &
   UpdaterSlice &
   ProfilesSlice &
-  RadioSlice;
+  RadioSlice &
+  PlayerSlice;
 
 /**
  * Every slice is typed against the whole state, so cross-slice `get()` calls —

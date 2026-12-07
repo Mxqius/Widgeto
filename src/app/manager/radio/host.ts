@@ -4,6 +4,7 @@ import { useApp } from "../store";
 import { isTauri } from "@/shared/lib/env";
 import { radioClick, radioNowTitle } from "@/shared/ipc/commands";
 import { RADIO_EVT, type RadioCmd, type RadioState, type Station } from "@/shared/radio/protocol";
+import { pausePlayer } from "../player/host";
 
 /**
  * The one radio player. It lives in the manager window because that is the
@@ -111,7 +112,11 @@ async function readTitle() {
   changed();
 }
 
+/** Playing or about to: the music player steps aside for it, and it for the player. */
+export const radioOn = () => live.playing || live.buffering;
+
 function play(station: Station) {
+  pausePlayer();
   release();
   const a = player();
   a.volume = useApp.getState().radio.volume;

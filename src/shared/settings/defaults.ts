@@ -49,6 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   islandOpenDelay: 70,
   islandWheelVolume: true,
   islandLyrics: true,
+  musicFolders: [],
   islandDefaultTab: "auto",
   islandHiddenTabs: [],
   islandIdle: "auto",

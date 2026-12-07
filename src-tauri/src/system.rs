@@ -583,12 +583,19 @@ fn active_session(
     use windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status;
 
     let mgr = media_manager()?;
-    let current = mgr.GetCurrentSession().ok();
-    let playing = |s: &windows::Media::Control::GlobalSystemMediaTransportControlsSession| {
-        s.GetPlaybackInfo()
-            .and_then(|i| i.PlaybackStatus())
-            .map(|st| st == Status::Playing)
+    // Widgeto's own player has its own tab; "Now playing" is everyone else
+    let ours = |s: &windows::Media::Control::GlobalSystemMediaTransportControlsSession| {
+        s.SourceAppUserModelId()
+            .map(|id| id.to_string().to_ascii_lowercase().contains("widgeto"))
             .unwrap_or(false)
+    };
+    let current = mgr.GetCurrentSession().ok().filter(|s| !ours(s));
+    let playing = |s: &windows::Media::Control::GlobalSystemMediaTransportControlsSession| {
+        !ours(s)
+            && s.GetPlaybackInfo()
+                .and_then(|i| i.PlaybackStatus())
+                .map(|st| st == Status::Playing)
+                .unwrap_or(false)
     };
 
     if let Some(c) = &current {
@@ -596,14 +603,16 @@ fn active_session(
             return Ok(current);
         }
     }
-    if let Ok(all) = mgr.GetSessions() {
-        for s in &all {
+    let all = mgr.GetSessions().ok();
+    if let Some(all) = &all {
+        for s in all {
             if playing(&s) {
                 return Ok(Some(s));
             }
         }
     }
-    Ok(current)
+    // the system's current one may be ours: then whichever other app is paused
+    Ok(current.or_else(|| all.and_then(|all| all.into_iter().find(|s| !ours(s)))))
 }
 
 #[cfg(not(windows))]

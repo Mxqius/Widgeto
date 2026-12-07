@@ -1,11 +1,13 @@
 /**
  * The most vivid colour in a cover image, so the equaliser and progress bar
  * pick up the album's own colour instead of the app accent. Sampled at 12x12;
- * covers are `data:` URLs, so the canvas is never tainted.
+ * covers are `data:` URLs or served with CORS, so the canvas is never tainted.
  */
 export function vividColour(src: string): Promise<string | null> {
   return new Promise((resolve) => {
     const img = new Image();
+    // the music player's own covers come from music.localhost, which allows it
+    if (/^https?:/.test(src)) img.crossOrigin = "anonymous";
     img.onload = () => {
       try {
         const S = 12;

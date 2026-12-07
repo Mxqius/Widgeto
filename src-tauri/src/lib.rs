@@ -6,6 +6,7 @@ mod linger;
 mod machine;
 mod markets;
 mod mixer;
+mod music;
 mod notify;
 mod ical;
 mod ai;
@@ -260,11 +261,22 @@ pub fn run() {
         // is never a second tray icon or a second set of widgets. Opening the
         // app again brings the manager forward — unless it was the login
         // launch, which should stay in the tray.
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            // a song opened from Explorer plays; the manager stays where it is
+            let songs = music::audio_args(args.iter().cloned(), std::path::Path::new(&cwd));
+            if !songs.is_empty() {
+                music::open_paths(app, songs);
+                return;
+            }
             if !args.iter().any(|a| a == "--startup") {
                 show_manager(app);
             }
         }))
+        // the player's songs and covers, by id (see music::serve)
+        .register_asynchronous_uri_scheme_protocol("music", |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            std::thread::spawn(move || responder.respond(music::serve::handle(&app, &request)));
+        })
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -380,6 +392,20 @@ pub fn run() {
             workbench::workbench_wallpaper,
             workbench::workbench_copy,
             workbench::workbench_paste,
+            music::music_scan,
+            music::music_default_folder,
+            music::music_tracks,
+            music::music_add_paths,
+            music::music_reveal,
+            music::music_playlists,
+            music::music_playlist_save,
+            music::music_playlist_delete,
+            music::music_take_pending,
+            music::smtc::music_smtc_update,
+            music::smtc::music_smtc_clear,
+            music::default_app::music_default_status,
+            music::default_app::music_default_register,
+            music::default_app::music_default_unregister
         ])
         .setup(|app| {
             let handle = app.handle();
@@ -448,7 +474,14 @@ pub fn run() {
                 if from_login {
                     apps::run_startup_apps_at_login();
                 }
-                if from_login || read_startup_prefs().contains("\"startInTray\":true") {
+                // launched to play a song: the player is all that is wanted
+                let cwd = std::env::current_dir().unwrap_or_default();
+                let songs = music::audio_args(std::env::args(), &cwd);
+                let playing = !songs.is_empty();
+                if playing {
+                    music::open_paths(handle, songs);
+                }
+                if from_login || playing || read_startup_prefs().contains("\"startInTray\":true") {
                     let _ = w.hide();
                     let _ = w.emit_to("main", "manager:visible", false);
                 }

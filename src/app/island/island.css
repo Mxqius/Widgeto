@@ -1695,3 +1695,61 @@ body { user-select: none; cursor: default; }
 [data-reduce] .island-bench-menu,
 [data-reduce] .island-bench-drop,
 [data-reduce] .island-bench-dock { animation-duration: 1ms; animation-delay: 0ms; }
+
+/* ------------------------------------------------------- the music player */
+
+/* one song, playlist or choice in the Player tab's list */
+.island-music-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 3px 6px 3px 4px;
+  border-radius: 10px;
+  transition: background 160ms ease;
+}
+.island-music-row:hover { background: rgba(255, 255, 255, 0.06); }
+.island-music-row.is-here { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+.island-music-thumb {
+  display: block;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.08);
+}
+.island-music-thumb.is-picked { color: #fff; background: var(--accent); }
+
+/* the row's buttons wait out of sight until the row is pointed at */
+.island-music-acts {
+  display: flex;
+  flex: none;
+  gap: 1px;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.island-music-row:hover .island-music-acts,
+.island-music-row:focus-within .island-music-acts { opacity: 1; }
+
+.island-music-act {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.6);
+  transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+}
+.island-music-act:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+.island-music-act:active { transform: scale(0.88); }
+.island-music-act:disabled { opacity: 0.3; pointer-events: none; }
+.island-music-act.is-danger:hover { color: #fca5a5; background: rgba(248, 113, 113, 0.14); }
+.island-chip:disabled { opacity: 0.35; pointer-events: none; }
+
+[data-reduce] .island-music-row,
+[data-reduce] .island-music-acts,
+[data-reduce] .island-music-act { transition: none; }

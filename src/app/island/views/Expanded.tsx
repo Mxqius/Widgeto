@@ -1,5 +1,5 @@
 import {
-  AlarmClock, ArrowDown, ArrowUp, ArrowUpRight, BatteryCharging, BatteryMedium, CalendarDays, ChevronsUp, Cpu, Gauge, MemoryStick, MicVocal,
+  AlarmClock, ArrowDown, ListMusic, ArrowUp, ArrowUpRight, BatteryCharging, BatteryMedium, CalendarDays, ChevronsUp, Cpu, Gauge, MemoryStick, MicVocal,
   Music, Pause, Play, Radio, Repeat, Repeat1, RotateCcw, ScanText, Shuffle, SkipBack, SkipForward, SlidersVertical,
   Sparkles, SquareDashedMousePointer, Timer, ToggleRight, Wrench, X,
 } from "lucide-react";
@@ -25,6 +25,7 @@ import type { WorkbenchPanelProps } from "./WorkbenchPanel";
 import { AskPanel } from "./AskPanel";
 import { RadioPanel } from "./RadioPanel";
 import type { RadioRemote } from "../data/useIslandRadio";
+import type { PlayerRemote } from "../data/useIslandPlayer";
 import { Art, Bar, Equalizer, Ring, Slider } from "./parts";
 import { CAMERA_TONE, MIC_TONE, VolumeGlyph, WeatherGlyph } from "./glyphs";
 import { fmtDate } from "@/shared/i18n/format";
@@ -39,10 +40,12 @@ const loadCapture = () => import("./CapturePanel");
 const loadMixer = () => import("./MixerPanel");
 const loadToggles = () => import("./TogglesPanel");
 const loadWorkbench = () => import("./WorkbenchPanel");
+const loadPlayer = () => import("./PlayerPanel");
 const CapturePanel = lazy(loadCapture);
 const MixerPanel = lazy(loadMixer);
 const TogglesPanel = lazy(() => loadToggles().then((m) => ({ default: m.TogglesPanel })));
 const WorkbenchPanel = lazy(() => loadWorkbench().then((m) => ({ default: m.WorkbenchPanel })));
+const PlayerPanel = lazy(loadPlayer);
 
 /** Fetch the panels that load on demand ahead of time; safe to call more than once. */
 export function preloadPanels() {
@@ -50,12 +53,14 @@ export function preloadPanels() {
   void loadMixer().catch(() => {});
   void loadToggles().catch(() => {});
   void loadWorkbench().catch(() => {});
+  void loadPlayer().catch(() => {});
 }
 
 export type Tab = IslandTab;
 
 const TABS = [
   { id: "media", icon: Music, label: "Now playing" },
+  { id: "player", icon: ListMusic, label: "Player" },
   { id: "radio", icon: Radio, label: "Radio" },
   { id: "focus", icon: Timer, label: "Focus" },
   { id: "capture", icon: SquareDashedMousePointer, label: "Capture" },
@@ -82,6 +87,8 @@ export interface ExpandedProps {
   /** reduced motion */
   calm: boolean;
   radio: RadioRemote;
+  /** Widgeto's own music player */
+  player: PlayerRemote;
   focus: Focus;
   /** countdowns and the stopwatch, beside the focus timer */
   timers: Timers;
@@ -201,6 +208,7 @@ export function Expanded(p: ExpandedProps) {
           {p.tab === "mixer" && <MixerPanel />}
           {p.tab === "toggles" && <TogglesPanel h24={p.h24} />}
           {p.tab === "workbench" && <WorkbenchPanel {...p.workbench} />}
+          {p.tab === "player" && <PlayerPanel player={p.player} now={p.now} onFocusChange={p.onAskFocus} />}
         </Suspense>
         {p.tab === "system" && <SystemPanel system={p.system} net={p.net} battery={p.battery} />}
         {p.tab === "today" && (

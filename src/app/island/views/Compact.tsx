@@ -8,6 +8,7 @@ import type { SungLine } from "../data/useLyrics";
 import { Art, Equalizer, Ring } from "./parts";
 import { CAMERA_TONE, MIC_TONE, VolumeGlyph, WeatherGlyph } from "./glyphs";
 import type { RadioRemote } from "../data/useIslandRadio";
+import type { PlayerRemote } from "../data/useIslandPlayer";
 import { StationIcon } from "@/shared/radio/StationIcon";
 import { fmtDate } from "@/shared/i18n/format";
 import type { Recording } from "../data/useRecording";
@@ -151,6 +152,17 @@ function Glide({ line }: { line: SungLine }) {
     >
       {line.text}
     </span>
+  );
+}
+
+/** Widgeto's own player: its cover on the left, the bars in the cover's colour on the right. */
+export function PlayerCompact({ player }: { player: PlayerRemote }) {
+  const playing = player.state.playing;
+  return (
+    <div dir="ltr" className="flex h-full items-center justify-between pl-1.5 pr-3.5">
+      <Art src={player.art} size={24} radius={8} className={playing ? "" : "opacity-60"} />
+      <Equalizer playing={playing} colour={player.tint ?? undefined} />
+    </div>
   );
 }
 

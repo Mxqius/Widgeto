@@ -7,6 +7,7 @@ import {
 } from "./desktop/island";
 import { useManagerVisible } from "./useManagerVisible";
 import { useRadioHost } from "./radio/host";
+import { usePlayerHost } from "./player/host";
 import { bindHotkey } from "./desktop/hotkeys";
 import { bindCaptureHotkey } from "./desktop/captureWindow";
 import { setAlwaysOnTop } from "./lib/window";
@@ -17,7 +18,8 @@ import { setTrayLanguage } from "@/shared/ipc/commands";
 
 /**
  * Everything the manager does that is not on screen: reconciling widget
- * windows, the tray menu, the capture hotkey, the update check, the radio.
+ * windows, the tray menu, the capture hotkey, the update check, the radio
+ * and the music player.
  *
  * Stays mounted for the whole life of the app — including while the window is
  * parked in the tray, when the visible UI is unmounted. Renders nothing, so it
@@ -29,6 +31,7 @@ export default function ManagerRuntime() {
   useDesktopSync();
   useIslandSync();
   useRadioHost();
+  usePlayerHost();
   useStartupAppsSync();
   useStartupPrefsSync();
 

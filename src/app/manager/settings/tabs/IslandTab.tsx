@@ -18,9 +18,11 @@ import { ISLAND_TAB_ICON, IdleFace, IslandPreview } from "@/app/manager/preview/
 import { IslandThumb } from "@/app/manager/preview/IslandThumb";
 import { digits, useT } from "@/app/manager/i18n";
 import { NoticeSenders } from "./NoticeSenders";
+import { MusicPlayerSettings } from "./MusicPlayerSettings";
 
 const TABS = [
   { id: "media", label: "Music" },
+  { id: "player", label: "Player" },
   { id: "radio", label: "Radio" },
   { id: "focus", label: "Focus" },
   { id: "capture", label: "Capture" },
@@ -414,6 +416,8 @@ export function IslandTab() {
           />
         </SettingRow>
       </SettingGroup>
+
+      <MusicPlayerSettings />
 
       <SettingGroup title={t("Behaviour")}>
         <SettingRow title={t("Open on")} hint={t("Hover opens it as the pointer rests on it; click keeps it shut until you click.")}>

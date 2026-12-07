@@ -14,6 +14,7 @@ import { useVolume } from "./data/useVolume";
 import { useIslandMedia } from "./data/useMedia";
 import { useIslandLyrics } from "./data/useLyrics";
 import { useIslandRadio, type RadioRemote } from "./data/useIslandRadio";
+import { useIslandPlayer, type PlayerRemote } from "./data/useIslandPlayer";
 import { useFocus, type FocusMode } from "./data/useFocus";
 import { useActivities, type Activity } from "./data/useActivities";
 import { useAsk } from "./data/useAsk";
@@ -22,7 +23,7 @@ import { useNow, usePoll, useSettled } from "./data/usePoll";
 import { SAMPLE_BATTERY, SAMPLE_NET, SAMPLE_SYSTEM, SAMPLE_WEATHER } from "./data/sample";
 import { CALM, GROW, SETTLE } from "./lib/spring";
 import { chime } from "./lib/chime";
-import { IdleCompact, LyricCompact, MediaCompact, PrivacyDots, RadioCompact, RecCompact, TimerBubble, TimerCompact, VolumeHud, type PillClock } from "./views/Compact";
+import { IdleCompact, LyricCompact, MediaCompact, PlayerCompact, PrivacyDots, RadioCompact, RecCompact, TimerBubble, TimerCompact, VolumeHud, type PillClock } from "./views/Compact";
 import { CAMERA_TONE, MIC_TONE } from "./views/glyphs";
 import { Toast } from "./views/Toast";
 import { TuckHandle } from "./views/TuckHandle";
@@ -86,6 +87,8 @@ const TOAST_WIDE: Shape = { w: 430, h: 70, r: 34 };
 const MEDIA_LYRICS: Shape = { w: 340, h: 34, r: 17 };
 /** Now playing with the lyrics showing: the transport moves down to make way for them. */
 const LYRICS_OPEN: Shape = { w: 468, h: 316, r: 40 };
+/** The music player: what is on, then a list — the queue, songs or playlists. */
+const PLAYER_OPEN: Shape = { w: 468, h: 340, r: 40 };
 
 /** Extra pill width per privacy dot, and for the muted microphone. */
 const DOT_W = 13;
@@ -97,7 +100,7 @@ const ASK_HOLD_MS = 4000;
 /** How long the open island takes to fold up, before the screen is frozen. */
 const FOLD_MS = 450;
 /** Tabs with something of their own to scroll. */
-const OWN_WHEEL: Tab[] = ["ask", "radio", "mixer", "capture"];
+const OWN_WHEEL: Tab[] = ["ask", "player", "radio", "mixer", "capture", "workbench"];
 /** One notch of the scroll wheel over the island. */
 const WHEEL_STEP = 0.04;
 
@@ -417,6 +420,7 @@ export default function Island() {
   /* ----------------------------------------------------------------- feeds */
   const track = useIslandMedia();
   const radio = useIslandRadio();
+  const player = useIslandPlayer();
   const { data: battery } = usePoll(fetchBattery, 20_000, live, live ? undefined : SAMPLE_BATTERY);
   // the Weather widget's city: follow it as soon as it changes, once typing settles
   const place = useSettled(cfg.weatherPlace, 800);
@@ -521,6 +525,7 @@ export default function Island() {
   const allow = cfg.activities;
   useActivityTriggers({ allow, push, track, battery });
   useRadioTriggers({ allow, push, radio });
+  usePlayerTriggers({ allow, push, player });
   usePresenceTriggers({ allow, push, privacy, caps, mic });
   const allowRef = useRef(allow);
   allowRef.current = allow;
@@ -736,6 +741,7 @@ export default function Island() {
     if (cap.rec.active && tabs.includes("capture")) return "capture";
     if (cfg.defaultTab !== "auto" && tabs.includes(cfg.defaultTab)) return cfg.defaultTab;
     const wanted: Tab[] = [
+      ...(player.on ? (["player"] as const) : []),
       ...(track.media?.playing ? (["media"] as const) : []),
       ...(radio.on ? (["radio"] as const) : []),
       ...(clock ? (["focus"] as const) : []),
@@ -751,9 +757,11 @@ export default function Island() {
   /* ------------------------------------------------------------------ mode */
   const hidden = fullscreen && cfg.hideInFullscreen && !expanded;
   const toast = activities.current;
-  const playing = !!track.media?.playing;
-  // the radio takes the media pill only while the system has nothing playing
-  const radioPill = !playing && radio.on;
+  // Widgeto's own player has the music pill first: it is what the user started here
+  const playerPill = player.on;
+  const playing = !playerPill && !!track.media?.playing;
+  // the radio takes the media pill only while nothing else is playing
+  const radioPill = !playerPill && !playing && radio.on;
   const mode: Mode = hidden
     ? "hidden"
     : tucked && !toast?.sticky && !dropping
@@ -766,14 +774,14 @@ export default function Island() {
             ? "toast"
             : cap.rec.active
             ? "rec"
-            : playing || radioPill
+            : playerPill || playing || radioPill
               ? "media"
               : clock
                 ? "timer"
                 : "idle";
   const bubble = mode === "media" && !!clock;
   // between lines — an intro, a solo — it is the ordinary music pill again
-  const sung = mode === "media" && !radioPill ? lyrics.line : null;
+  const sung = mode === "media" && !radioPill && !playerPill ? lyrics.line : null;
   const lyricsOpen = mode === "expanded" && tab === "media" && lyrics.open;
 
   // the pill grows a little to make room for the privacy dots
@@ -806,6 +814,8 @@ export default function Island() {
         ? TOAST_WIDE
       : mode === "expanded" && tab === "radio"
         ? RADIO_OPEN
+      : mode === "expanded" && tab === "player"
+        ? PLAYER_OPEN
         : lyricsOpen
           ? LYRICS_OPEN
           : sung
@@ -877,6 +887,7 @@ export default function Island() {
     lyrics,
     calm: cfg.reduceMotion,
     radio,
+    player,
     focus,
     timers,
     battery,
@@ -932,14 +943,16 @@ export default function Island() {
           a={toast!}
           onAction={onAction}
           art={
-            toast!.icon === "track"
+            toast!.key === PLAYER_TOAST
+              ? (toast!.art ?? null)
+              : toast!.icon === "track"
               ? (track.art ?? toast!.art ?? null)
               : toast!.icon === "radio"
                 ? (toast!.art ?? null)
                 : null
           }
-          playing={toast!.icon === "radio" ? radio.state.playing : playing}
-          tint={track.tint}
+          playing={toast!.icon === "radio" ? radio.state.playing : toast!.key === PLAYER_TOAST ? player.on : playing}
+          tint={toast!.key === PLAYER_TOAST ? player.tint : track.tint}
         />
       );
       break;
@@ -947,15 +960,17 @@ export default function Island() {
       content = (
         <TuckHandle
           hover={hover}
-          tone={cap.rec.active ? REC_TONE : playing ? (track.tint ?? "#fff") : clock ? "var(--accent)" : null}
-          live={cap.rec.active || playing || !!clock}
+          tone={cap.rec.active ? REC_TONE : playerPill ? (player.tint ?? "#fff") : playing ? (track.tint ?? "#fff") : clock ? "var(--accent)" : null}
+          live={cap.rec.active || playerPill || playing || !!clock}
           ping={ping}
         />
       );
       break;
     case "media":
       if (sung) key = "media-lyrics";
-      content = radioPill ? (
+      content = playerPill ? (
+        <PlayerCompact player={player} />
+      ) : radioPill ? (
         <RadioCompact radio={radio} />
       ) : sung ? (
         <LyricCompact track={track} line={sung} />
@@ -1332,6 +1347,38 @@ function useRadioTriggers({ allow, push, radio }: {
     last.current = k;
     if (allow) push({ icon: "radio", title: nowTitle, subtitle: station.name, art: radio.art });
   }, [nowTitle, playing, station, allow, push, radio.art]);
+}
+
+/** The pop-out for Widgeto's own player, told apart from a system track's by its key. */
+const PLAYER_TOAST = "player";
+
+/** A pop-out when the island's own player moves on to a new song, with its cover. */
+function usePlayerTriggers({ allow, push, player }: {
+  allow: boolean;
+  push: (a: Omit<Activity, "id" | "at">) => void;
+  player: PlayerRemote;
+}) {
+  const song = player.state.current;
+  const playing = player.state.playing;
+  const last = useRef<number | null | undefined>(undefined);
+  useEffect(() => {
+    // the song already loaded at launch is not news
+    if (last.current === undefined) {
+      last.current = song?.id ?? null;
+      return;
+    }
+    if (!song || !playing || song.id === last.current) return;
+    last.current = song.id;
+    if (allow) {
+      push({
+        icon: "track",
+        key: PLAYER_TOAST,
+        title: song.title,
+        subtitle: song.artist ?? t("Now playing"),
+        art: player.art,
+      });
+    }
+  }, [song, playing, allow, push, player.art]);
 }
 
 /**

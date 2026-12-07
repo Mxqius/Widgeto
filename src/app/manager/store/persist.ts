@@ -3,6 +3,7 @@ import type { Settings } from "@/shared/types/settings";
 import { DEFAULT_SETTINGS } from "@/shared/settings/defaults";
 import { BUILTIN_PROFILES } from "@/app/manager/desktop/profiles";
 import { DEFAULT_RADIO } from "./radioSlice";
+import { DEFAULT_PLAYER } from "./playerSlice";
 import type { AppState } from "./types";
 
 type Persisted = Partial<AppState>;
@@ -128,6 +129,7 @@ export const persistOptions: PersistOptions<AppState, Persisted> = {
     profiles: s.profiles,
     activeProfile: s.activeProfile,
     radio: s.radio,
+    player: s.player,
   }),
 
   /** Heal older/partial payloads so every kind exists exactly once. */
@@ -141,6 +143,7 @@ export const persistOptions: PersistOptions<AppState, Persisted> = {
       widgets: current.widgets.map((base) => ({ ...base, ...(stored.get(base.kind) ?? {}) })),
       profiles: [...BUILTIN_PROFILES, ...(p.profiles ?? []).filter((x) => !x.builtin)],
       radio: { ...DEFAULT_RADIO, ...(p.radio ?? {}) },
+      player: { ...DEFAULT_PLAYER, ...(p.player ?? {}) },
     };
   },
 };

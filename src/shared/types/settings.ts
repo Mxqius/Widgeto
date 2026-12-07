@@ -10,7 +10,7 @@ export type IslandStyle = "pill" | "notch";
 /** Which side of the screen the island hugs. */
 export type IslandAlign = "left" | "center" | "right";
 /** The island's open panels. */
-export type IslandTab = "media" | "radio" | "focus" | "capture" | "mixer" | "toggles" | "workbench" | "system" | "today" | "ask";
+export type IslandTab = "media" | "player" | "radio" | "focus" | "capture" | "mixer" | "toggles" | "workbench" | "system" | "today" | "ask";
 /** What the resting pill shows beside the clock; "auto" picks whatever is most useful. */
 export type IslandIdle = "auto" | "weather" | "battery" | "date" | "none";
 /** A light along the resting island's bottom edge, in the accent colour. */
@@ -122,6 +122,8 @@ export interface Settings extends CaptureOptions {
   islandWheelVolume: boolean;
   /** look up lyrics for what is playing and show them in the island */
   islandLyrics: boolean;
+  /** folders the music player looks through for songs; empty is Windows' Music folder */
+  musicFolders: string[];
   /** the tab it opens on; "auto" follows what is going on */
   islandDefaultTab: "auto" | IslandTab;
   /** tabs switched off (Ask follows `aiEnabled` instead) */
