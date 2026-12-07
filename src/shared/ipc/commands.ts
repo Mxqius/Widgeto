@@ -233,6 +233,21 @@ export const radioClick = (id: string) => call<void>("radio_click", { id });
 /** The song a stream says it is playing, from its in-band metadata. */
 export const radioNowTitle = (url: string) => call<string | null>("radio_now_title", { url });
 
+/** A script or app that sent the island a notice (`widgeto notify`, or the pipe). */
+export interface NoticeSender {
+  /** what it called itself; empty when it gave no name */
+  name: string;
+  count: number;
+  /** when it last did, in milliseconds since the epoch */
+  last: number;
+}
+
+/** Who has sent the island notices since Widgeto started, newest first. */
+export const fetchNoticeSenders = () => call<NoticeSender[]>("notify_senders");
+
+/** The running exe's full path, for a `notify` example that works as pasted. */
+export const fetchNotifyExe = () => call<string | null>("notify_exe");
+
 /** Relabel the tray menu in the UI's language. */
 export async function setTrayLanguage(lang: "en" | "fa"): Promise<void> {
   if (!isTauri()) return;

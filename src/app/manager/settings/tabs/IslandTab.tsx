@@ -17,6 +17,7 @@ import type { IslandAlign, IslandEffect, IslandGlow, IslandIdle, IslandLookWhen,
 import { ISLAND_TAB_ICON, IdleFace, IslandPreview } from "@/app/manager/preview/IslandPreview";
 import { IslandThumb } from "@/app/manager/preview/IslandThumb";
 import { digits, useT } from "@/app/manager/i18n";
+import { NoticeSenders } from "./NoticeSenders";
 
 const TABS = [
   { id: "media", label: "Music" },
@@ -138,6 +139,15 @@ export function IslandTab() {
             <Toggle checked={s.islandBluetooth} onChange={(v) => update({ islandBluetooth: v })} label={t("Bluetooth devices")} />
           </SettingRow>
         )}
+        {s.islandActivities && (
+          <SettingRow
+            title={t("Notices from scripts and apps")}
+            hint={t("Lets builds, hooks and other programs on this PC pop out with a line of text and a progress bar. They can show text, nothing more.")}
+          >
+            <Toggle checked={s.islandExternal} onChange={(v) => update({ islandExternal: v })} label={t("Notices from scripts and apps")} />
+          </SettingRow>
+        )}
+        {s.islandActivities && s.islandExternal && <NoticeSenders />}
         <SettingRow
           title={t("Hide in full screen")}
           hint={t("Tucks the island away while a game, video or presentation is full screen.")}

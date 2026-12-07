@@ -89,6 +89,8 @@ export interface Settings extends CaptureOptions {
   islandActivities: boolean;
   /** an island pop-out whenever something is copied */
   islandClipboard: boolean;
+  /** island pop-outs sent by scripts and other apps (`widgeto notify`) */
+  islandExternal: boolean;
   /** island pop-outs for Bluetooth devices connecting, leaving and running low */
   islandBluetooth: boolean;
   /** tuck the island away while a full-screen app is in front */

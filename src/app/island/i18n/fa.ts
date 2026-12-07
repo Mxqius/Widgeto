@@ -256,6 +256,7 @@ export default {
   "{n} MB": "{n} مگ",
   "{n} colours picked, the last one copied": "{n} رنگ انتخاب و آخری کپی شد",
   "{n} s": "{n} ثانیه",
+  "From a script": "از یک اسکریپت",
   "Toggles": "کلیدها",
   "Keep awake": "بیدار نگه‌دار",
   "On": "روشن",

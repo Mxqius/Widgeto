@@ -14,6 +14,7 @@ export const DEFAULT_ISLAND_CONFIG: IslandConfig = {
   reduceMotion: false,
   activities: true,
   clipboard: true,
+  external: true,
   bluetooth: true,
   hideInFullscreen: true,
   style: "pill",

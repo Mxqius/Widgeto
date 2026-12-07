@@ -6,6 +6,7 @@ mod linger;
 mod machine;
 mod markets;
 mod mixer;
+mod notify;
 mod ical;
 mod ai;
 mod ai_cli;
@@ -246,6 +247,11 @@ fn tune_webview() {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // `widgeto notify …` only hands a notice to the running app; it never
+    // starts one of its own
+    if let Some(code) = notify::from_command_line() {
+        std::process::exit(code);
+    }
     tune_webview();
 
     tauri::Builder::default()
@@ -352,6 +358,8 @@ pub fn run() {
             radio::radio_click,
             radio::radio_favicon,
             radio::radio_now_title,
+            notify::notify_senders,
+            notify::notify_exe,
             toggles::toggles_read,
             toggles::toggles_awake,
             toggles::toggles_radio,
@@ -375,6 +383,7 @@ pub fn run() {
         ])
         .setup(|app| {
             let handle = app.handle();
+            notify::serve(handle.clone());
 
             // English until the manager says otherwise (`set_tray_language`)
             let [l_open, l_show, l_hide, l_tuck, l_stop, l_quit] = tray_labels("en");

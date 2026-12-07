@@ -5,7 +5,7 @@ import {
 } from "@/shared/ipc/commands";
 import type { Mic } from "@/shared/ipc/capture";
 import {
-  ISLAND_EVT, ISLAND_SIDE_PAD, ISLAND_WINDOW, type BtChange, type CaptureAct, type Clip, type FileDrag, type FoundText, type Privacy,
+  ISLAND_EVT, ISLAND_SIDE_PAD, ISLAND_WINDOW, type BtChange, type CaptureAct, type Clip, type External, type FileDrag, type FoundText, type Privacy,
 } from "@/shared/island/protocol";
 import type { CaptureOptions, IslandAlign } from "@/shared/types/settings";
 import { isTauri } from "@/shared/lib/env";
@@ -603,6 +603,15 @@ export default function Island() {
       tone: "#a78bff",
       ms: 7000,
     });
+  });
+
+  // a script or another app has something to say (`widgeto notify`, or the pipe)
+  const externalRef = useRef(cfg.external);
+  externalRef.current = cfg.external;
+  const anonExternal = useRef(0);
+  useTauriEvent<External>(ISLAND_EVT.external, (n) => {
+    if (!allowRef.current || !externalRef.current) return;
+    push(externalActivity(n, n.id ? `ext:${n.id}` : `ext#${++anonExternal.current}`));
   });
 
   // Bluetooth devices coming and going; the native side only looks while this is on
@@ -1474,6 +1483,25 @@ function clipActivity(c: Clip, readImage: () => void): Omit<Activity, "id" | "at
   }
 }
 
+const EXTERNAL_TONE = { running: "var(--accent)", done: "#4ade80", failed: "#f87171", info: "#a78bff" } as const;
+
+/** A notice from a script or another app, as a pop-out. */
+function externalActivity(n: External, key: string): Omit<Activity, "id" | "at"> {
+  const state = n.state ?? "info";
+  const said = n.from && n.body ? `${n.from} · ${n.body}` : (n.body ?? n.from ?? t("From a script"));
+  return {
+    icon: state,
+    key,
+    title: n.title,
+    subtitle: said,
+    tone: EXTERNAL_TONE[state],
+    progress: n.progress ?? undefined,
+    trailing: n.progress != null ? digits(`${Math.round(n.progress)}%`) : undefined,
+    // updates keep a running one up; the end of something deserves a look
+    ms: state === "running" ? 6000 : state === "info" ? 4500 : 5500,
+  };
+}
+
 const BT_TONE = "#60a5fa";
 const LOW_TONE = "#f87171";
 
@@ -1548,8 +1576,22 @@ function DevPanel({ push, refresh, simulate, nudge, openAsk, tuck, readImage, ca
     files: clipActivity({ kind: "files", text: "Quarterly report.pdf", count: 3, width: 0, height: 0 }, readImage),
     image: clipActivity({ kind: "image", text: null, count: 0, width: 1920, height: 1080 }, readImage),
     micoff: { icon: "micoff", title: "Microphone off", subtitle: "Every microphone is muted", tone: "#f87171" },
+    done: externalActivity({ id: null, title: "Tests passed", body: "212 passed in 41 s", from: "npm", progress: null, state: "done" }, "ext#done"),
+    failed: externalActivity({ id: null, title: "Deploy failed", body: "step 3 of 5", from: "CI", progress: null, state: "failed" }, "ext#failed"),
     btlow: btActivity({ what: "low", device: { id: "dev", name: "Liberty 4 NC", kind: "headphones", battery: 10 } }),
     btoff: btActivity({ what: "disconnected", device: { id: "dev", name: "Liberty 4 NC", kind: "headphones", battery: 62 } }),
+    claude: externalActivity({ id: null, title: "Waiting for your approval", body: null, from: "Claude Code", progress: null, state: null }, "ext#claude"),
+  };
+  // a build streaming its progress, then finishing, all as one pop-out
+  const build = () => {
+    let p = 0;
+    const step = () => {
+      p += 20;
+      const done = p >= 100;
+      push(externalActivity({ id: "build", title: done ? "Build finished" : "Building", body: null, from: "cargo", progress: done ? null : p, state: done ? "done" : "running" }, "ext:build"));
+      if (!done) setTimeout(step, 700);
+    };
+    step();
   };
   return (
     <div className="island-dev">
@@ -1558,6 +1600,7 @@ function DevPanel({ push, refresh, simulate, nudge, openAsk, tuck, readImage, ca
           {k}
         </button>
       ))}
+      <button onClick={build}>build</button>
       <button
         onClick={() => {
           // connects, then the battery turns up a moment later and fills it in

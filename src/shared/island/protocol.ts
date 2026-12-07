@@ -56,6 +56,8 @@ export const ISLAND_EVT = {
   options: "island:options",
   /** manager -> island: a newer version is ready to install (payload: the version) */
   update: "island:update",
+  /** native -> island: a notice from a script or another app (`widgeto notify`, or the pipe) */
+  external: "island:external",
   /** native -> island: a Bluetooth device connected, left, or reported its battery */
   bt: "island:bt",
 } as const;
@@ -100,6 +102,20 @@ export interface BtChange {
   device: BtDevice;
 }
 
+/** A notice from outside Widgeto, already tidied by the native side. */
+export interface External {
+  /** later notices with the same id update one pop-out */
+  id: string | null;
+  title: string;
+  body: string | null;
+  /** who sent it, e.g. "Claude Code" */
+  from: string | null;
+  /** 0–100 */
+  progress: number | null;
+  /** null is a plain notice */
+  state: "running" | "done" | "failed" | null;
+}
+
 /** Apps using the microphone and the camera right now. */
 export interface Privacy {
   mic: string[];
@@ -117,6 +133,8 @@ export interface IslandConfig {
   activities: boolean;
   /** a pop-out when something is copied; needs `activities` too */
   clipboard: boolean;
+  /** pop-outs sent by scripts and other apps; needs `activities` too */
+  external: boolean;
   /** pop-outs for Bluetooth devices connecting, leaving and running low; needs `activities` too */
   bluetooth: boolean;
   /** slide away while a full-screen app or game is in front */
