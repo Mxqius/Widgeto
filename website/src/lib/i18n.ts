@@ -55,6 +55,8 @@ const en = {
     pops: { track: "New track", shot: "Screenshot", copy: "Copied", muted: "Mics muted", charging: "Charging" },
     more: [
       "Synced lyrics",
+      "Your own music player",
+      "Mixed playlists & slowed + reverb",
       "Online radio",
       "Capture & mixer tabs",
       "Camera & mic dots",
@@ -187,6 +189,8 @@ const fa: Strings = {
     pops: { track: "آهنگ جدید", shot: "عکس صفحه", copy: "کپی شد", muted: "میکروفون‌ها بی‌صدا", charging: "در حال شارژ" },
     more: [
       "متن ترانه‌ی همگام",
+      "پخش‌کننده‌ی موسیقی خودتان",
+      "میکس پلی‌لیست‌ها و آهنگ آهسته + اکو",
       "رادیوی آنلاین",
       "زبانه‌های ضبط و میکسر",
       "نشانگر دوربین و میکروفون",

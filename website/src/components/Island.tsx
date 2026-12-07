@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowBigUp,
+  Blend,
   Calendar,
   Camera,
   Check,
@@ -10,6 +11,7 @@ import {
   CloudSun,
   Cpu,
   Gauge,
+  ListMusic,
   Mic,
   MicOff,
   Music2,
@@ -43,7 +45,7 @@ type Base = "idle" | "media" | "timer" | "rec";
 export type ToastKind =
   | "track" | "radio" | "copy" | "text" | "charging" | "focus" | "note" | "mic" | "camera" | "caps"
   | "shot" | "colour" | "muted" | "saved";
-type Tab = "music" | "radio" | "focus" | "capture" | "mixer" | "system" | "today";
+type Tab = "music" | "player" | "radio" | "focus" | "capture" | "mixer" | "system" | "today";
 
 /** The app's own shape table, in px. */
 const SHAPES = {
@@ -512,6 +514,7 @@ function ToastView({ kind }: { kind: ToastKind; s: IslandState }) {
 
 const TABS: { id: Tab; icon: typeof Music2; label: string }[] = [
   { id: "music", icon: Music2, label: "Now playing" },
+  { id: "player", icon: ListMusic, label: "Player" },
   { id: "radio", icon: Radio, label: "Radio" },
   { id: "focus", icon: Timer, label: "Focus" },
   { id: "capture", icon: Camera, label: "Capture" },
@@ -593,6 +596,7 @@ function ExpandedView({ api }: { api: IslandApi }) {
             transition={{ duration: 0.16 }}
           >
             {s.tab === "music" && <MusicTab api={api} />}
+            {s.tab === "player" && <PlayerTab />}
             {s.tab === "radio" && <RadioTab />}
             {s.tab === "focus" && <FocusTab api={api} />}
             {s.tab === "capture" && <CaptureTab api={api} />}
@@ -687,6 +691,91 @@ const STATIONS = [
   { name: "Golden Oldies", hue: 42 },
   { name: "Chill Wave", hue: 320 },
 ];
+
+/* the island's own music player: your songs, playlists mixed together, and a sound for them */
+const SONGS = [
+  { title: "Midnight Drive", by: "Neon Coast", hue: 262 },
+  { title: "Paper Moons", by: "Lumen", hue: 190 },
+  { title: "Glass Garden", by: "Mira Vale", hue: 320 },
+];
+const SOUNDS = ["Original", "Slowed + reverb", "Sped up", "8D audio"];
+const LISTS = [
+  { name: "Late night", hue: 262, mix: false },
+  { name: "Focus", hue: 150, mix: false },
+  { name: "Mix · Late night + Focus", hue: 300, mix: true },
+];
+
+function PlayerTab() {
+  const [on, setOn] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [sound, setSound] = useState("Slowed + reverb");
+  const [list, setList] = useState(2);
+  const song = SONGS[on];
+  return (
+    <div className="flex h-full flex-col gap-2.5">
+      <div className="flex items-center gap-3">
+        <StationTile name={song.title} hue={song.hue} size={40} radius={11} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[14px] font-semibold">{song.title}</div>
+          <div className="truncate text-[12px] text-white/55">
+            {song.by} · {LISTS[list].name}
+          </div>
+        </div>
+        <Equalizer playing={playing} color="#a78bff" height={14} />
+        <div className="flex items-center gap-3 text-white/85">
+          <button aria-label="Previous song" onClick={() => setOn((on + SONGS.length - 1) % SONGS.length)}>
+            <SkipBack size={15} className="fill-current" />
+          </button>
+          <button
+            onClick={() => setPlaying(!playing)}
+            className="grid size-8 place-items-center rounded-full bg-white text-black transition-transform active:scale-90"
+            aria-label={playing ? "Pause" : "Play"}
+          >
+            {playing ? <Pause size={14} className="fill-current" /> : <Play size={14} className="ml-0.5 fill-current" />}
+          </button>
+          <button aria-label="Next song" onClick={() => setOn((on + 1) % SONGS.length)}>
+            <SkipForward size={15} className="fill-current" />
+          </button>
+        </div>
+      </div>
+      <div className="flex gap-1.5">
+        {SOUNDS.map((c) => (
+          <button
+            key={c}
+            onClick={() => setSound(c)}
+            className={clsx(
+              "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+              sound === c ? "bg-[#7c5cff] text-white" : "bg-white/8 text-white/60",
+            )}
+          >
+            {c}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-3 gap-1.5">
+        {LISTS.map((x, i) => (
+          <button
+            key={x.name}
+            onClick={() => {
+              setList(i);
+              setOn(0);
+              setPlaying(true);
+            }}
+            className={clsx(
+              "flex min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 text-left transition-colors",
+              i === list ? "bg-white/12" : "bg-white/5 hover:bg-white/8",
+            )}
+          >
+            <span className="grid size-6 shrink-0 place-items-center rounded-md bg-white/10 text-white/70">
+              {x.mix ? <Blend size={12} /> : <ListMusic size={12} />}
+            </span>
+            <span className="truncate text-[10.5px] font-semibold text-white/80">{x.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function RadioTab() {
   const [on, setOn] = useState(0);
