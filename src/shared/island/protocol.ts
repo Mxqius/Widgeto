@@ -56,6 +56,8 @@ export const ISLAND_EVT = {
   options: "island:options",
   /** manager -> island: a newer version is ready to install (payload: the version) */
   update: "island:update",
+  /** native -> island: a Bluetooth device connected, left, or reported its battery */
+  bt: "island:bt",
 } as const;
 
 /** What a capture hotkey asks for. */
@@ -82,6 +84,22 @@ export interface FoundText {
   count: number;
 }
 
+/** A connected Bluetooth device, as the native watcher describes it. */
+export interface BtDevice {
+  /** its address: stable across connections */
+  id: string;
+  name: string;
+  kind: "headphones" | "speaker" | "keyboard" | "mouse" | "gamepad" | "phone" | "other";
+  /** 0–100, when the device reports one */
+  battery: number | null;
+}
+
+/** What happened to one. */
+export interface BtChange {
+  what: "connected" | "disconnected" | "battery" | "low";
+  device: BtDevice;
+}
+
 /** Apps using the microphone and the camera right now. */
 export interface Privacy {
   mic: string[];
@@ -99,6 +117,8 @@ export interface IslandConfig {
   activities: boolean;
   /** a pop-out when something is copied; needs `activities` too */
   clipboard: boolean;
+  /** pop-outs for Bluetooth devices connecting, leaving and running low; needs `activities` too */
+  bluetooth: boolean;
   /** slide away while a full-screen app or game is in front */
   hideInFullscreen: boolean;
   /** a floating pill, or a notch hanging from the top edge */

@@ -42,6 +42,9 @@ sha2 = "0.10"
 # Reading the current media session is a Windows-only API.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
+  "Devices",
+  "Devices_Enumeration",
+  "Devices_Radios",
   "Media_Control",
   "Foundation",
   "Foundation_Collections",
@@ -92,11 +95,13 @@ windows = { version = "0.62", features = [
   "Win32_System_Time",
   "Win32_System_Variant",
   "Win32_System_WinRT",
+  "Win32_System_Wmi",
   "Win32_System_WinRT_Composition",
   "Win32_System_WinRT_Direct3D11",
   "Win32_System_WinRT_Graphics_Direct2D",
   "Win32_System_WinRT_Graphics_Capture",
   "Win32_System_Performance",
+  "Win32_System_Power",
   "Win32_System_ProcessStatus",
   "Win32_System_Registry",
   "Win32_System_SystemInformation",
@@ -112,6 +117,8 @@ windows = { version = "0.62", features = [
 ] }
 # the vector type the composition API above takes
 windows-numerics = "0.3"
+# the WinRT list type device searches take; `windows` uses it without re-exporting it
+windows-collections = "0.3"
 # the `implement` macro (a custom outline for the island's glass) names this crate directly
 windows-core = "0.62"
 

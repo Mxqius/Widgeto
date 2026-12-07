@@ -1,7 +1,7 @@
 import {
   ArrowDown, ArrowUp, ArrowUpRight, BatteryCharging, BatteryMedium, CalendarDays, ChevronsUp, Cpu, Gauge, MemoryStick, MicVocal,
   Music, Pause, Play, Radio, Repeat, Repeat1, RotateCcw, ScanText, Shuffle, SkipBack, SkipForward, SlidersVertical,
-  Sparkles, SquareDashedMousePointer, Timer, Wrench,
+  Sparkles, SquareDashedMousePointer, Timer, ToggleRight, Wrench,
 } from "lucide-react";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import type { BatteryStats, NetStats, SystemStats, Weather } from "@/shared/ipc/commands";
@@ -33,15 +33,18 @@ import { digits, useT } from "../i18n";
 // either tab does not wait on the download and pop in late
 const loadCapture = () => import("./CapturePanel");
 const loadMixer = () => import("./MixerPanel");
+const loadToggles = () => import("./TogglesPanel");
 const loadWorkbench = () => import("./WorkbenchPanel");
 const CapturePanel = lazy(loadCapture);
 const MixerPanel = lazy(loadMixer);
+const TogglesPanel = lazy(() => loadToggles().then((m) => ({ default: m.TogglesPanel })));
 const WorkbenchPanel = lazy(() => loadWorkbench().then((m) => ({ default: m.WorkbenchPanel })));
 
 /** Fetch the panels that load on demand ahead of time; safe to call more than once. */
 export function preloadPanels() {
   void loadCapture().catch(() => {});
   void loadMixer().catch(() => {});
+  void loadToggles().catch(() => {});
   void loadWorkbench().catch(() => {});
 }
 
@@ -53,6 +56,7 @@ const TABS = [
   { id: "focus", icon: Timer, label: "Focus" },
   { id: "capture", icon: SquareDashedMousePointer, label: "Capture" },
   { id: "mixer", icon: SlidersVertical, label: "Mixer" },
+  { id: "toggles", icon: ToggleRight, label: "Toggles" },
   { id: "workbench", icon: Wrench, label: "Workbench" },
   { id: "system", icon: Gauge, label: "System" },
   { id: "today", icon: CalendarDays, label: "Today" },
@@ -186,6 +190,7 @@ export function Expanded(p: ExpandedProps) {
         <Suspense fallback={null}>
           {p.tab === "capture" && <CapturePanel {...p.capture} />}
           {p.tab === "mixer" && <MixerPanel />}
+          {p.tab === "toggles" && <TogglesPanel h24={p.h24} />}
           {p.tab === "workbench" && <WorkbenchPanel {...p.workbench} />}
         </Suspense>
         {p.tab === "system" && <SystemPanel system={p.system} net={p.net} battery={p.battery} />}

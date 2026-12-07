@@ -10,6 +10,7 @@ mod ical;
 mod ai;
 mod ai_cli;
 mod audio;
+mod bluetooth;
 mod clip;
 mod island;
 mod library;
@@ -22,6 +23,7 @@ mod screen;
 mod workbench;
 mod shot;
 mod system;
+mod toggles;
 
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
@@ -350,6 +352,13 @@ pub fn run() {
             radio::radio_click,
             radio::radio_favicon,
             radio::radio_now_title,
+            toggles::toggles_read,
+            toggles::toggles_awake,
+            toggles::toggles_radio,
+            toggles::toggles_dark,
+            toggles::toggles_brightness,
+            bluetooth::bt_watch,
+            bluetooth::bt_devices,
             workbench::workbench_info,
             workbench::workbench_thumb,
             workbench::workbench_reveal,

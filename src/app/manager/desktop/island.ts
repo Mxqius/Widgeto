@@ -91,6 +91,7 @@ function islandConfig(
     reduceMotion: st.reduceMotion,
     activities: st.islandActivities,
     clipboard: st.islandClipboard,
+    bluetooth: st.islandBluetooth,
     hideInFullscreen: st.islandHideFullscreen,
     style: st.islandStyle,
     align: st.islandAlign,

@@ -5,7 +5,7 @@ import {
 } from "@/shared/ipc/commands";
 import type { Mic } from "@/shared/ipc/capture";
 import {
-  ISLAND_EVT, ISLAND_SIDE_PAD, ISLAND_WINDOW, type CaptureAct, type Clip, type FileDrag, type FoundText, type Privacy,
+  ISLAND_EVT, ISLAND_SIDE_PAD, ISLAND_WINDOW, type BtChange, type CaptureAct, type Clip, type FileDrag, type FoundText, type Privacy,
 } from "@/shared/island/protocol";
 import type { CaptureOptions, IslandAlign } from "@/shared/types/settings";
 import { isTauri } from "@/shared/lib/env";
@@ -67,6 +67,8 @@ const CAPTURE_OPEN: Record<CaptureView, Shape> = {
   recent: { w: 468, h: 320, r: 40 },
 };
 const MIXER_OPEN: Shape = { w: 468, h: 340, r: 40 };
+/** Quick toggles: a row of tiles with the brightness slider under them. */
+const TOGGLES_OPEN: Shape = { w: 468, h: 210, r: 40 };
 /** The workbench: the files on one side, the tools for them on the other. */
 const WORKBENCH_OPEN: Shape = { w: 468, h: 286, r: 40 };
 /** How far below the top edge a file being dragged up is caught, in island units. */
@@ -428,7 +430,7 @@ export default function Island() {
 
   // tucked, pop-outs wait (and go stale) instead of covering the top of the screen
   const activities = useActivities(expanded || tucked || (fullscreen && cfg.hideInFullscreen), hover);
-  const { push: queueActivity, dismiss } = activities;
+  const { push: queueActivity, refresh: refreshActivity, dismiss } = activities;
   useEffect(() => setOffering(!!activities.current?.actions), [activities.current]);
   // ...and the handle glows briefly in the activity's colour instead
   const [ping, setPing] = useState({ n: 0, tone: "#fff" });
@@ -603,6 +605,20 @@ export default function Island() {
     });
   });
 
+  // Bluetooth devices coming and going; the native side only looks while this is on
+  const btOn = allow && cfg.bluetooth;
+  const btRef = useRef(btOn);
+  btRef.current = btOn;
+  useEffect(() => {
+    if (live) void invoke("bt_watch", { on: btOn }).catch(() => {});
+  }, [live, btOn]);
+  useTauriEvent<BtChange>(ISLAND_EVT.bt, (c) => {
+    if (!btRef.current) return;
+    // a battery that turned up late fills in the "connected" pop-out, if it is still around
+    if (c.what === "battery") refreshActivity(btActivity(c));
+    else push(btActivity(c));
+  });
+
   /* ------------------------------------------------------------ open on a tab */
   // the tab that matches what is going on, every time the island opens by
   // pointer; null keeps the one it is on (the Ask and Capture shortcuts pick
@@ -674,6 +690,8 @@ export default function Island() {
         ? CAPTURE_OPEN[captureView]
       : mode === "expanded" && tab === "mixer"
         ? MIXER_OPEN
+      : mode === "expanded" && tab === "toggles"
+        ? TOGGLES_OPEN
       : mode === "expanded" && tab === "workbench"
         ? WORKBENCH_OPEN
       : mode === "toast" && (toast?.actions?.length ?? 0) > 1
@@ -1026,7 +1044,7 @@ export default function Island() {
       )}
 
       {simulate && import.meta.env.DEV && (
-        <DevPanel push={push} simulate={simulate} nudge={volume.nudge} openAsk={openAsk} tuck={() => setTucked(!tucked)} readImage={readImage} cap={cap} drop={simulateDrop} />
+        <DevPanel push={push} refresh={refreshActivity} simulate={simulate} nudge={volume.nudge} openAsk={openAsk} tuck={() => setTucked(!tucked)} readImage={readImage} cap={cap} drop={simulateDrop} />
       )}
     </div>
   );
@@ -1456,6 +1474,23 @@ function clipActivity(c: Clip, readImage: () => void): Omit<Activity, "id" | "at
   }
 }
 
+const BT_TONE = "#60a5fa";
+const LOW_TONE = "#f87171";
+
+/** A Bluetooth device connecting, leaving or running low, as a pop-out. */
+function btActivity({ what, device: d }: BtChange): Omit<Activity, "id" | "at"> & { key: string } {
+  const icon = d.kind === "other" ? "bluetooth" : d.kind;
+  const level = d.battery != null ? digits(`${d.battery}%`) : undefined;
+  if (what === "low") {
+    return { icon, key: `bt-low:${d.id}`, title: d.name, subtitle: t("Battery low · charge it soon"), trailing: level, tone: LOW_TONE, ms: 5000 };
+  }
+  if (what === "disconnected") {
+    return { icon, key: `bt:${d.id}`, title: d.name, subtitle: t("Disconnected"), tone: "#9ca3af", quiet: true };
+  }
+  const low = d.battery != null && d.battery <= 20;
+  return { icon, key: `bt:${d.id}`, title: d.name, subtitle: t("Connected"), trailing: level, tone: low ? LOW_TONE : BT_TONE };
+}
+
 const TEXT_TONE = "#34d399";
 const TROUBLE_TONE = "#fbbf24";
 
@@ -1490,11 +1525,12 @@ async function readText(
 }
 
 /** Browser-only: fire each kind of pop-out to look at it. */
-function DevPanel({ push, simulate, nudge, openAsk, tuck, readImage, cap, drop }: {
+function DevPanel({ push, refresh, simulate, nudge, openAsk, tuck, readImage, cap, drop }: {
   cap: CaptureCtl;
   /** pretend files are dragged over the island, then dropped */
   drop: () => void;
   push: (a: Omit<Activity, "id" | "at">) => void;
+  refresh: (a: Omit<Activity, "id" | "at"> & { key: string }) => void;
   readImage: () => void;
   simulate: Simulate;
   nudge: (d: number) => void;
@@ -1512,6 +1548,8 @@ function DevPanel({ push, simulate, nudge, openAsk, tuck, readImage, cap, drop }
     files: clipActivity({ kind: "files", text: "Quarterly report.pdf", count: 3, width: 0, height: 0 }, readImage),
     image: clipActivity({ kind: "image", text: null, count: 0, width: 1920, height: 1080 }, readImage),
     micoff: { icon: "micoff", title: "Microphone off", subtitle: "Every microphone is muted", tone: "#f87171" },
+    btlow: btActivity({ what: "low", device: { id: "dev", name: "Liberty 4 NC", kind: "headphones", battery: 10 } }),
+    btoff: btActivity({ what: "disconnected", device: { id: "dev", name: "Liberty 4 NC", kind: "headphones", battery: 62 } }),
   };
   return (
     <div className="island-dev">
@@ -1520,6 +1558,16 @@ function DevPanel({ push, simulate, nudge, openAsk, tuck, readImage, cap, drop }
           {k}
         </button>
       ))}
+      <button
+        onClick={() => {
+          // connects, then the battery turns up a moment later and fills it in
+          const d = { id: "dev", name: "Liberty 4 NC", kind: "headphones" as const, battery: null };
+          push(btActivity({ what: "connected", device: d }));
+          setTimeout(() => refresh(btActivity({ what: "battery", device: { ...d, battery: 62 } })), 1200);
+        }}
+      >
+        bt
+      </button>
       <button onClick={() => void cap.shot("area", false)}>shot</button>
       <button onClick={() => void cap.colour(false)}>colour</button>
       <button onClick={() => cap.toggle("voice", "area", false)}>rec</button>

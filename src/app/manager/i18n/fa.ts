@@ -714,4 +714,7 @@ export default {
   "Hex code": "کد هگز",
   "Pick a colour from the screen": "برداشتن رنگ از صفحه",
   "Recent": "اخیر",
+  "Toggles": "کلیدها",
+  "Bluetooth devices": "دستگاه‌های بلوتوث",
+  "Pops out when headphones, a keyboard or another device connects or leaves, with its battery, and again when the battery runs low.": "وقتی هدفون، کیبورد یا دستگاهی دیگر وصل یا قطع می‌شود، همراه با باتری‌اش باز می‌شود، و دوباره وقتی باتری‌اش کم شود.",
 } as const;

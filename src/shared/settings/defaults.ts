@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   island: true,
   islandActivities: true,
   islandClipboard: true,
+  islandBluetooth: true,
   islandHideFullscreen: true,
   islandStyle: "pill",
   islandMonitor: null,

@@ -10,7 +10,7 @@ export type IslandStyle = "pill" | "notch";
 /** Which side of the screen the island hugs. */
 export type IslandAlign = "left" | "center" | "right";
 /** The island's open panels. */
-export type IslandTab = "media" | "radio" | "focus" | "capture" | "mixer" | "workbench" | "system" | "today" | "ask";
+export type IslandTab = "media" | "radio" | "focus" | "capture" | "mixer" | "toggles" | "workbench" | "system" | "today" | "ask";
 /** What the resting pill shows beside the clock; "auto" picks whatever is most useful. */
 export type IslandIdle = "auto" | "weather" | "battery" | "date" | "none";
 /** A light along the resting island's bottom edge, in the accent colour. */
@@ -89,6 +89,8 @@ export interface Settings extends CaptureOptions {
   islandActivities: boolean;
   /** an island pop-out whenever something is copied */
   islandClipboard: boolean;
+  /** island pop-outs for Bluetooth devices connecting, leaving and running low */
+  islandBluetooth: boolean;
   /** tuck the island away while a full-screen app is in front */
   islandHideFullscreen: boolean;
   /** the island's outline: a floating pill, or a notch attached to the top edge */

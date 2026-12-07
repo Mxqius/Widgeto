@@ -24,6 +24,7 @@ const TABS = [
   { id: "focus", label: "Focus" },
   { id: "capture", label: "Capture" },
   { id: "mixer", label: "Mixer" },
+  { id: "toggles", label: "Toggles" },
   { id: "workbench", label: "Workbench" },
   { id: "system", label: "System" },
   { id: "today", label: "Today" },
@@ -127,6 +128,14 @@ export function IslandTab() {
             hint={t("Pops out with a peek at what you just copied. Passwords copied from a password manager are never shown.")}
           >
             <Toggle checked={s.islandClipboard} onChange={(v) => update({ islandClipboard: v })} label={t("Copy notifications")} />
+          </SettingRow>
+        )}
+        {s.islandActivities && (
+          <SettingRow
+            title={t("Bluetooth devices")}
+            hint={t("Pops out when headphones, a keyboard or another device connects or leaves, with its battery, and again when the battery runs low.")}
+          >
+            <Toggle checked={s.islandBluetooth} onChange={(v) => update({ islandBluetooth: v })} label={t("Bluetooth devices")} />
           </SettingRow>
         )}
         <SettingRow
