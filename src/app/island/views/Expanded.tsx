@@ -1,8 +1,10 @@
 import {
-  ArrowDown, ArrowUp, ArrowUpRight, BatteryCharging, BatteryMedium, CalendarDays, ChevronsUp, Cpu, Gauge, MemoryStick, MicVocal,
+  AlarmClock, ArrowDown, ArrowUp, ArrowUpRight, BatteryCharging, BatteryMedium, CalendarDays, ChevronsUp, Cpu, Gauge, MemoryStick, MicVocal,
   Music, Pause, Play, Radio, Repeat, Repeat1, RotateCcw, ScanText, Shuffle, SkipBack, SkipForward, SlidersVertical,
-  Sparkles, SquareDashedMousePointer, Timer, ToggleRight, Wrench,
+  Sparkles, SquareDashedMousePointer, Timer, ToggleRight, Wrench, X,
 } from "lucide-react";
+import type { Reminder } from "@/shared/widgets/inbox";
+import { whenLabel } from "@/shared/reminders/label";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import type { BatteryStats, NetStats, SystemStats, Weather } from "@/shared/ipc/commands";
 import type { Privacy } from "@/shared/island/protocol";
@@ -98,6 +100,9 @@ export interface ExpandedProps {
   onReadScreen: () => void;
   /** shrink the island into a handle on the top edge */
   onTuck: () => void;
+  /** reminders still to come, soonest first */
+  reminders: Reminder[];
+  onCancelReminder: (id: string) => void;
 }
 
 export function Expanded(p: ExpandedProps) {
@@ -195,7 +200,15 @@ export function Expanded(p: ExpandedProps) {
         </Suspense>
         {p.tab === "system" && <SystemPanel system={p.system} net={p.net} battery={p.battery} />}
         {p.tab === "today" && (
-          <TodayPanel now={d} h24={p.h24} weather={p.weather} temp={p.temp} battery={p.battery} />
+          <TodayPanel
+            now={d}
+            h24={p.h24}
+            weather={p.weather}
+            temp={p.temp}
+            battery={p.battery}
+            reminders={p.reminders}
+            onCancelReminder={p.onCancelReminder}
+          />
         )}
         {p.tab === "ask" && p.ai && (
           <AskPanel
@@ -594,17 +607,24 @@ function Stat({ icon, label, value, unit, bar, colour, foot }: {
 
 /* ---------------------------------------------------------------- today */
 
-function TodayPanel({ now, h24, weather, temp, battery }: {
+/** How many reminders Today has room for. */
+const TODAY_REMINDERS = 2;
+
+function TodayPanel({ now, h24, weather, temp, battery, reminders, onCancelReminder }: {
   now: Date;
   h24: boolean;
   weather?: Weather;
   temp: (c: number) => string;
   battery?: BatteryStats;
+  reminders: Reminder[];
+  onCancelReminder: (id: string) => void;
 }) {
   const t = useT();
+  const next = reminders.slice(0, TODAY_REMINDERS);
+  const more = reminders.length - next.length;
   return (
     <div className="flex h-full items-center justify-between gap-4">
-      <div>
+      <div className="min-w-0">
         <div className="flex items-baseline gap-1.5">
           <span className="text-[46px] leading-none font-bold tracking-tight tabular-nums text-white">
             {clock(now, h24)}
@@ -614,6 +634,29 @@ function TodayPanel({ now, h24, weather, temp, battery }: {
         <div className="mt-2 text-[13px] font-semibold text-white/55">
           {fmtDate(now, { weekday: "long", day: "numeric", month: "long" })}
         </div>
+        {next.length > 0 && (
+          <ul className="mt-2 space-y-0.5" aria-label={t("Reminders")}>
+            {next.map((r) => (
+              <li key={r.id} className="group/rem flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-white/60">
+                <AlarmClock size={11} className="shrink-0" style={{ color: "#fbbf24" }} />
+                <span className="shrink-0 tabular-nums text-white/80">{whenLabel(r.at, h24, now)}</span>
+                <span dir="auto" className="min-w-0 truncate">{r.text}</span>
+                <button
+                  type="button"
+                  title={t("Cancel reminder")}
+                  aria-label={t("Cancel reminder")}
+                  onClick={() => onCancelReminder(r.id)}
+                  className="shrink-0 text-white/40 opacity-0 transition-opacity hover:text-white group-hover/rem:opacity-100 focus-visible:opacity-100"
+                >
+                  <X size={11} />
+                </button>
+              </li>
+            ))}
+            {more > 0 && (
+              <li className="text-[10.5px] font-semibold text-white/35">{t("and {n} more", { n: digits(more) })}</li>
+            )}
+          </ul>
+        )}
       </div>
 
       {weather ? (

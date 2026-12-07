@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ListX, Pencil, X } from "lucide-react";
 import { Pad, Stat } from "../ui";
 import { useLocal } from "../lib/hooks";
+import { useWidgetPrefs } from "../prefs";
 import { isSm } from "../lib/scale";
 import { useTauriEvent } from "../lib/useTauriEvent";
 import { cx } from "@/shared/lib/cx";
 import { uid } from "@/shared/lib/math";
 import { INBOX_EVT, type Task } from "@/shared/widgets/inbox";
+import { whenLabel } from "@/shared/reminders/label";
 import type { WidgetBodyProps } from "./props";
 import { digits, t as tr, useT } from "../i18n";
 
@@ -21,6 +23,7 @@ const seed = (): Task[] => [
 /** Headed by a big done/total fraction, as on the watched-movies card. */
 export default function TasksWidget({ kind, size }: WidgetBodyProps) {
   const t = useT();
+  const { clock24h } = useWidgetPrefs();
   const [tasks, setTasks, reload] = useLocal<Task[]>(`widgeto.tasks.${kind}`, seed());
   const [draft, setDraft] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -32,6 +35,8 @@ export default function TasksWidget({ kind, size }: WidgetBodyProps) {
     added.current = true;
     reload();
   });
+  // a task captured with a time, or ticked off from the island's reminder
+  useTauriEvent(INBOX_EVT.tasks, () => reload());
 
   // a new task lands at the bottom: bring it into view
   useEffect(() => {
@@ -124,6 +129,17 @@ export default function TasksWidget({ kind, size }: WidgetBodyProps) {
                 >
                   {task.text}
                 </span>
+                {task.due && !task.done && (
+                  <span
+                    title={t("Due")}
+                    className={cx(
+                      "ms-auto shrink-0 text-[10px] font-semibold tabular-nums",
+                      task.due < Date.now() ? "text-red-400" : "dim",
+                    )}
+                  >
+                    {whenLabel(task.due, clock24h)}
+                  </span>
+                )}
               </button>
               {/* edit and delete appear on hover, or when tabbed to; a named
                   group, since the widget shell is a group of its own */}

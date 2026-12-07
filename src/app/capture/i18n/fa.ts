@@ -6,4 +6,8 @@ export default {
   "Saves as a task": "به‌صورت کار ذخیره می‌شود",
   "Saves as a line": "به‌صورت یک خط ذخیره می‌شود",
   "enter · esc to dismiss": "اینتر · اسکیپ برای بستن",
+  "Reminder": "یادآوری",
+  "Reminder set for {time}": "یادآوری برای {time} تنظیم شد",
+  "A task due at {time}, with a reminder": "کاری با موعد {time}، همراه با یادآوری",
+  "Reminds you at {time}": "یادآوری در {time}",
 } as const;

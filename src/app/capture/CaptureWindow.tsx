@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { CornerDownLeft, ListChecks, StickyNote } from "lucide-react";
+import { AlarmClock, CornerDownLeft, ListChecks, StickyNote } from "lucide-react";
 import { isTauri } from "@/shared/lib/env";
 import { setLang, storedLang } from "@/shared/i18n/locale";
-import { INBOX_EVT, appendNote, appendTask } from "@/shared/widgets/inbox";
+import { INBOX_EVT, addReminder, appendNote, appendTask } from "@/shared/widgets/inbox";
+import { parseWhen } from "@/shared/reminders/when";
+import { whenLabel } from "@/shared/reminders/label";
+import { storedClock24h } from "@/shared/settings/peek";
 import { useT } from "./i18n";
 
 /**
@@ -14,7 +17,11 @@ export default function CaptureWindow() {
   const [text, setText] = useState("");
   const [asTask, setAsTask] = useState(false);
   /** what the last line was saved as, while the "saved" message shows */
-  const [saved, setSaved] = useState<"note" | "task" | null>(null);
+  const [saved, setSaved] = useState<"note" | "task" | { at: number } | null>(null);
+  // "call mom in 20m": a time at the start or end makes it a reminder
+  const when = parseWhen(text);
+  // the manager's 12/24-hour choice, read again each time this comes back
+  const [h24, setH24] = useState(storedClock24h);
   const ref = useRef<HTMLInputElement>(null);
   const t = useT();
 
@@ -25,7 +32,10 @@ export default function CaptureWindow() {
   // this window is hidden and shown rather than reopened, and has no config
   // channel: pick up a language change from the manager each time it comes back
   useEffect(() => {
-    const sync = () => void setLang(storedLang());
+    const sync = () => {
+      void setLang(storedLang());
+      setH24(storedClock24h());
+    };
     window.addEventListener("focus", sync);
     return () => window.removeEventListener("focus", sync);
   }, []);
@@ -41,6 +51,21 @@ export default function CaptureWindow() {
   const commit = async (task: boolean) => {
     const line = text.trim();
     if (!line) return void close();
+    const timed = parseWhen(line);
+    if (timed) {
+      // a reminder rather than a line of notes; as a task it is also due then
+      const said = timed.text || t("Reminder");
+      const taskId = task ? appendTask(said, timed.at) : undefined;
+      const reminder = addReminder(said, timed.at, taskId);
+      if (isTauri()) {
+        const { emit } = await import("@tauri-apps/api/event");
+        await emit(INBOX_EVT.remind, reminder);
+        if (taskId) await emit(INBOX_EVT.tasks, null);
+      }
+      setSaved({ at: timed.at });
+      setTimeout(close, 700);
+      return;
+    }
     // stored here, so it is kept even with that widget off the desktop; the
     // event lets an open widget show it at once, and the island announce it
     if (task) appendTask(line);
@@ -59,7 +84,11 @@ export default function CaptureWindow() {
       style={{ borderRadius: 18 }}
     >
       <div className="flex items-center gap-2">
-        <StickyNote size={14} style={{ color: "var(--accent)" }} className="shrink-0" />
+        {when ? (
+          <AlarmClock size={14} style={{ color: "var(--accent)" }} className="shrink-0" />
+        ) : (
+          <StickyNote size={14} style={{ color: "var(--accent)" }} className="shrink-0" />
+        )}
         <input
           ref={ref}
           value={text}
@@ -87,7 +116,21 @@ export default function CaptureWindow() {
       </div>
 
       <div className="flex items-center justify-between text-[10px] font-semibold text-white/35">
-        <span>{saved === "task" ? t("Added to Tasks") : saved ? t("Saved to Notes") : asTask ? t("Saves as a task") : t("Saves as a line")}</span>
+        <span>
+          {saved === "task"
+            ? t("Added to Tasks")
+            : saved === "note"
+              ? t("Saved to Notes")
+              : saved
+                ? t("Reminder set for {time}", { time: whenLabel(saved.at, h24) })
+                : when
+                  ? asTask
+                    ? t("A task due at {time}, with a reminder", { time: whenLabel(when.at, h24) })
+                    : t("Reminds you at {time}", { time: whenLabel(when.at, h24) })
+                  : asTask
+                    ? t("Saves as a task")
+                    : t("Saves as a line")}
+        </span>
         <span className="flex items-center gap-1">
           <CornerDownLeft size={10} className="rtl:-scale-x-100" /> {t("enter · esc to dismiss")}
         </span>

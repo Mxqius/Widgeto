@@ -107,4 +107,5 @@ export default {
   "Repeat this track": "تکرار همین آهنگ",
   "Repeat all": "تکرار همه",
   "Repeat off": "بدون تکرار",
+  "Due": "موعد",
 } as const;

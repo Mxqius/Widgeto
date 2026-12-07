@@ -23,7 +23,8 @@
     "tauri": "tauri",
     "app": "tauri dev",
     "app:build": "tauri build",
-    "test:data": "cd src-tauri && cargo test -- --ignored --nocapture"
+    "test:data": "cd src-tauri && cargo test -- --ignored --nocapture",
+    "test:when": "node --experimental-strip-types --no-warnings scripts/test-when.mts"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

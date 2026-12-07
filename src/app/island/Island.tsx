@@ -31,7 +31,9 @@ import { ResizeHandles, useAskSize, type Size } from "./views/ResizeHandles";
 import { digits, t, useT } from "./i18n";
 import { fmtNumber } from "@/shared/i18n/format";
 import { getLang, isRtl } from "@/shared/i18n/locale";
-import { FOCUS_DONE_EVT, INBOX_EVT } from "@/shared/widgets/inbox";
+import { FOCUS_DONE_EVT, INBOX_EVT, type Reminder } from "@/shared/widgets/inbox";
+import { whenLabel } from "@/shared/reminders/label";
+import { useReminders } from "./data/useReminders";
 import { SAMPLE_DROP, useWorkbench } from "./data/useWorkbench";
 import { RestEffect } from "@/shared/island/RestEffect";
 
@@ -429,7 +431,13 @@ export default function Island() {
   const weather = live && !place ? undefined : weatherRaw;
 
   // tucked, pop-outs wait (and go stale) instead of covering the top of the screen
-  const activities = useActivities(expanded || tucked || (fullscreen && cfg.hideInFullscreen), hover);
+  // a reminder or a finished timer comes out of the tuck to be seen; behind a
+  // full-screen app, or under the open island, it waits
+  const activities = useActivities(
+    expanded || tucked || (fullscreen && cfg.hideInFullscreen),
+    hover,
+    expanded || (fullscreen && cfg.hideInFullscreen),
+  );
   const { push: queueActivity, refresh: refreshActivity, dismiss } = activities;
   useEffect(() => setOffering(!!activities.current?.actions), [activities.current]);
   // ...and the handle glows briefly in the activity's colour instead
@@ -628,6 +636,49 @@ export default function Island() {
     else push(btActivity(c));
   });
 
+  /* ------------------------------------------------------------ reminders */
+  // these ring whether or not other pop-outs are switched on: they were asked for
+  const h24 = cfg.clock24h;
+  const remindersRef = useRef<ReturnType<typeof useReminders> | null>(null);
+  const onReminderDue = useCallback(
+    (r: Reminder, late: boolean) => {
+      chime();
+      const rem = remindersRef.current;
+      push({
+        icon: "reminder",
+        key: `rem:${r.id}`,
+        title: r.text,
+        subtitle: late
+          ? t("Missed · was due {time}", { time: whenLabel(r.at, h24) })
+          : r.taskId
+            ? t("Task due now")
+            : t("Reminder"),
+        tone: REMINDER_TONE,
+        sticky: true,
+        ms: 15_000,
+        actions: [
+          ...(r.taskId ? [{ icon: "check" as const, label: t("Done"), run: () => void rem?.complete(r) }] : []),
+          { icon: "snooze" as const, label: t("Snooze 10 min"), run: () => rem?.snooze(r, 10) },
+        ],
+      });
+    },
+    [push, h24],
+  );
+  const reminders = useReminders(now, onReminderDue);
+  remindersRef.current = reminders;
+  useTauriEvent<Reminder>(INBOX_EVT.remind, (r) => {
+    reminders.reload();
+    // the confirmation is like "Saved to Notes": only with pop-outs on. The
+    // reminder itself, when it comes due, shows either way.
+    if (!allowRef.current) return;
+    push({
+      icon: "reminder",
+      title: r.text,
+      subtitle: t("Reminder set · {time}", { time: whenLabel(r.at, h24) }),
+      tone: REMINDER_TONE,
+    });
+  });
+
   /* ------------------------------------------------------------ open on a tab */
   // the tab that matches what is going on, every time the island opens by
   // pointer; null keeps the one it is on (the Ask and Capture shortcuts pick
@@ -659,7 +710,7 @@ export default function Island() {
   const radioPill = !playing && radio.on;
   const mode: Mode = hidden
     ? "hidden"
-    : tucked
+    : tucked && !toast?.sticky && !dropping
       ? "tucked"
       : expanded
         ? "expanded"
@@ -811,6 +862,8 @@ export default function Island() {
       onAsk: askAboutFile,
       shotFolder: cfg.capture.shotFolder || null,
     },
+    reminders: reminders.list,
+    onCancelReminder: reminders.cancel,
   });
 
   let content: ReactNode;
@@ -1502,6 +1555,7 @@ function externalActivity(n: External, key: string): Omit<Activity, "id" | "at">
   };
 }
 
+const REMINDER_TONE = "#fbbf24";
 const BT_TONE = "#60a5fa";
 const LOW_TONE = "#f87171";
 
