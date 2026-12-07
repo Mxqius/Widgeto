@@ -5,7 +5,6 @@ import type { IslandIdle } from "@/shared/types/settings";
 import { clock, mmss } from "../lib/format";
 import type { Track } from "../data/useMedia";
 import type { SungLine } from "../data/useLyrics";
-import type { Focus } from "../data/useFocus";
 import { Art, Equalizer, Ring } from "./parts";
 import { CAMERA_TONE, MIC_TONE, VolumeGlyph, WeatherGlyph } from "./glyphs";
 import type { RadioRemote } from "../data/useIslandRadio";
@@ -166,22 +165,32 @@ export function RadioCompact({ radio }: { radio: RadioRemote }) {
   );
 }
 
-/** A focus session is running and nothing else is. */
-export function TimerCompact({ focus }: { focus: Focus }) {
-  const t = useT();
+/**
+ * Whatever is counting, as the pill shows it: the focus timer, the countdown
+ * ending soonest, or the stopwatch.
+ */
+export interface PillClock {
+  label: string;
+  /** seconds: left on a countdown, gone by on the stopwatch */
+  seconds: number;
+  /** 0–1 round the ring */
+  progress: number;
+  running: boolean;
+}
+
+/** Something is counting and nothing else is going on. */
+export function TimerCompact({ clock: c }: { clock: PillClock }) {
   return (
     <div dir="ltr" className="flex h-full items-center justify-between pl-2 pr-4">
-      <span className="flex items-center gap-2">
-        <Ring value={focus.progress} size={22} stroke={3} />
-        <span className="text-[11.5px] font-semibold capitalize text-white/60">
-          {focus.mode === "focus" ? t("Focus") : t("Break")}
-        </span>
+      <span className="flex min-w-0 items-center gap-2">
+        <Ring value={c.progress} size={22} stroke={3} />
+        <span className="truncate text-[11.5px] font-semibold text-white/60">{c.label}</span>
       </span>
       <span
         className="text-[13px] font-bold tabular-nums"
-        style={{ color: focus.running ? "var(--accent)" : "rgba(255,255,255,0.55)" }}
+        style={{ color: c.running ? "var(--accent)" : "rgba(255,255,255,0.55)" }}
       >
-        {mmss(focus.left)}
+        {mmss(c.seconds)}
       </span>
     </div>
   );
@@ -209,10 +218,10 @@ export function RecCompact({ rec, now }: { rec: Recording; now: number }) {
 }
 
 /** The detached second bubble, when music and a timer run at once. */
-export function TimerBubble({ focus }: { focus: Focus }) {
+export function TimerBubble({ clock: c }: { clock: PillClock }) {
   return (
     <div className="grid h-full w-full place-items-center">
-      <Ring value={focus.progress} size={24} stroke={3} />
+      <Ring value={c.progress} size={24} stroke={3} />
     </div>
   );
 }

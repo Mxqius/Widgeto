@@ -380,6 +380,27 @@ body { user-select: none; cursor: default; }
   transition: background 200ms ease, color 200ms ease;
 }
 .island-chip:hover { color: #fff; }
+.island-chip-sm { padding: 4px 9px; font-size: 10.5px; }
+
+/* the Focus tab's Focus · Timers · Stopwatch: quieter than the chips under it */
+.island-seg {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.island-seg > button {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+  transition: background 200ms ease, color 200ms ease;
+}
+.island-seg > button:hover { color: #fff; }
+.island-seg > button.is-on { color: #fff; background: rgba(255, 255, 255, 0.14); }
 .island-chip.is-on {
   color: #fff;
   background: color-mix(in srgb, var(--accent) 80%, transparent);

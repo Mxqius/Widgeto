@@ -12,6 +12,8 @@ import { ampm, appLabel, bytesPerSec, clock, mmss } from "../lib/format";
 import type { Track } from "../data/useMedia";
 import type { IslandLyrics } from "../data/useLyrics";
 import type { Focus, FocusMode } from "../data/useFocus";
+import type { Timers } from "../data/useTimers";
+import { StopwatchView, TimersView } from "./TimersPanel";
 import type { VolumeCtl } from "../data/useVolume";
 import type { AskState } from "../data/useAsk";
 import type { AiTarget } from "@/shared/ai/client";
@@ -81,6 +83,8 @@ export interface ExpandedProps {
   calm: boolean;
   radio: RadioRemote;
   focus: Focus;
+  /** countdowns and the stopwatch, beside the focus timer */
+  timers: Timers;
   battery: BatteryStats | undefined;
   system: SystemStats | undefined;
   net: NetStats | undefined;
@@ -191,7 +195,7 @@ export function Expanded(p: ExpandedProps) {
       <div key={p.tab} className={`island-panel min-h-0 flex-1 pt-3 ${switched ? "" : "is-first"}`}>
         {p.tab === "media" && <MediaPanel track={p.track} lyrics={p.lyrics} calm={p.calm} now={p.now} volume={p.volume} />}
         {p.tab === "radio" && <RadioPanel radio={p.radio} onFocusChange={p.onAskFocus} />}
-        {p.tab === "focus" && <FocusPanel focus={p.focus} />}
+        {p.tab === "focus" && <FocusTab focus={p.focus} timers={p.timers} now={p.now} />}
         <Suspense fallback={null}>
           {p.tab === "capture" && <CapturePanel {...p.capture} />}
           {p.tab === "mixer" && <MixerPanel />}
@@ -449,6 +453,63 @@ function PrivacyChip({ privacy, short }: { privacy: Privacy; short: boolean }) {
 }
 
 /* ---------------------------------------------------------------- focus */
+
+type FocusView = "focus" | "timers" | "stopwatch";
+
+const VIEWS = [
+  { id: "focus", label: "Focus" },
+  { id: "timers", label: "Timers" },
+  { id: "stopwatch", label: "Stopwatch" },
+] as const satisfies readonly { id: FocusView; label: string }[];
+
+/** The focus timer, kitchen timers and a stopwatch, one at a time. */
+function FocusTab({ focus, timers, now }: { focus: Focus; timers: Timers; now: number }) {
+  const t = useT();
+  // opens on whatever is counting, in the order the pill shows it: running
+  // before paused, so a paused session doesn't hide a timer that is going
+  const [view, setView] = useState<FocusView>(() =>
+    focus.running
+      ? "focus"
+      : timers.soonest
+        ? "timers"
+        : timers.watch.running
+          ? "stopwatch"
+          : focus.active
+            ? "focus"
+            : timers.timers.length
+              ? "timers"
+              : timers.watch.active
+                ? "stopwatch"
+                : "focus",
+  );
+  return (
+    <div className="flex h-full flex-col gap-3">
+      <div className="island-seg" role="tablist">
+        {VIEWS.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            role="tab"
+            aria-selected={view === v.id}
+            className={view === v.id ? "is-on" : ""}
+            onClick={() => setView(v.id)}
+          >
+            {t(v.label)}
+          </button>
+        ))}
+      </div>
+      <div className="min-h-0 flex-1">
+        {view === "focus" ? (
+          <FocusPanel focus={focus} />
+        ) : view === "timers" ? (
+          <TimersView timers={timers} now={now} />
+        ) : (
+          <StopwatchView timers={timers} />
+        )}
+      </div>
+    </div>
+  );
+}
 
 const MODES = [
   { id: "focus", label: "Focus" },

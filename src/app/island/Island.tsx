@@ -22,7 +22,7 @@ import { useNow, usePoll, useSettled } from "./data/usePoll";
 import { SAMPLE_BATTERY, SAMPLE_NET, SAMPLE_SYSTEM, SAMPLE_WEATHER } from "./data/sample";
 import { CALM, GROW, SETTLE } from "./lib/spring";
 import { chime } from "./lib/chime";
-import { IdleCompact, LyricCompact, MediaCompact, PrivacyDots, RadioCompact, RecCompact, TimerBubble, TimerCompact, VolumeHud } from "./views/Compact";
+import { IdleCompact, LyricCompact, MediaCompact, PrivacyDots, RadioCompact, RecCompact, TimerBubble, TimerCompact, VolumeHud, type PillClock } from "./views/Compact";
 import { CAMERA_TONE, MIC_TONE } from "./views/glyphs";
 import { Toast } from "./views/Toast";
 import { TuckHandle } from "./views/TuckHandle";
@@ -34,6 +34,8 @@ import { getLang, isRtl } from "@/shared/i18n/locale";
 import { FOCUS_DONE_EVT, INBOX_EVT, type Reminder } from "@/shared/widgets/inbox";
 import { whenLabel } from "@/shared/reminders/label";
 import { useReminders } from "./data/useReminders";
+import { leftOf as timeLeft, useTimers } from "./data/useTimers";
+import { useDuration } from "./views/TimersPanel";
 import { SAMPLE_DROP, useWorkbench } from "./data/useWorkbench";
 import { RestEffect } from "@/shared/island/RestEffect";
 
@@ -69,6 +71,8 @@ const CAPTURE_OPEN: Record<CaptureView, Shape> = {
   recent: { w: 468, h: 320, r: 40 },
 };
 const MIXER_OPEN: Shape = { w: 468, h: 340, r: 40 };
+/** The Focus tab: its Focus · Timers · Stopwatch switch on top of the panel. */
+const FOCUS_OPEN: Shape = { w: 468, h: 236, r: 40 };
 /** Quick toggles: a row of tiles with the brightness slider under them. */
 const TOGGLES_OPEN: Shape = { w: 468, h: 210, r: 40 };
 /** The workbench: the files on one side, the tools for them on the other. */
@@ -679,6 +683,48 @@ export default function Island() {
     });
   });
 
+  /* --------------------------------------------------------------- timers */
+  const duration = useDuration();
+  const onTimerDone = useCallback(
+    (seconds: number) => {
+      chime();
+      push({
+        icon: "alarm",
+        key: `timer:${seconds}`,
+        title: t("Timer done"),
+        subtitle: duration(seconds),
+        tone: "var(--accent)",
+        sticky: true,
+        ms: 8000,
+      });
+    },
+    [push, duration],
+  );
+  const timers = useTimers(now, onTimerDone);
+
+  // what the pill counts: whatever is running, the focus timer first, then
+  // the countdown ending soonest, then the stopwatch; a paused focus session
+  // only once nothing else is going, so it never hides a timer that is
+  const soonest = timers.soonest;
+  const focusClock: PillClock = {
+    label: focus.mode === "focus" ? t("Focus") : t("Break"),
+    seconds: focus.left,
+    progress: focus.progress,
+    running: focus.running,
+  };
+  const clock: PillClock | null = focus.running
+    ? focusClock
+    : soonest
+      ? (() => {
+          const left = timeLeft(soonest, now);
+          return { label: t("Timer"), seconds: left, progress: soonest.total ? 1 - left / soonest.total : 0, running: true };
+        })()
+      : timers.watch.running
+        ? { label: t("Stopwatch"), seconds: Math.floor(timers.watch.ms / 1000), progress: (timers.watch.ms % 60_000) / 60_000, running: true }
+        : focus.active
+          ? focusClock
+          : null;
+
   /* ------------------------------------------------------------ open on a tab */
   // the tab that matches what is going on, every time the island opens by
   // pointer; null keeps the one it is on (the Ask and Capture shortcuts pick
@@ -692,7 +738,7 @@ export default function Island() {
     const wanted: Tab[] = [
       ...(track.media?.playing ? (["media"] as const) : []),
       ...(radio.on ? (["radio"] as const) : []),
-      ...(focus.active ? (["focus"] as const) : []),
+      ...(clock ? (["focus"] as const) : []),
       ...(track.media?.title ? (["media"] as const) : []),
       "today",
     ];
@@ -722,10 +768,10 @@ export default function Island() {
             ? "rec"
             : playing || radioPill
               ? "media"
-              : focus.active
+              : clock
                 ? "timer"
                 : "idle";
-  const bubble = mode === "media" && focus.active;
+  const bubble = mode === "media" && !!clock;
   // between lines — an intro, a solo — it is the ordinary music pill again
   const sung = mode === "media" && !radioPill ? lyrics.line : null;
   const lyricsOpen = mode === "expanded" && tab === "media" && lyrics.open;
@@ -754,6 +800,8 @@ export default function Island() {
         ? TOGGLES_OPEN
       : mode === "expanded" && tab === "workbench"
         ? WORKBENCH_OPEN
+      : mode === "expanded" && tab === "focus"
+        ? FOCUS_OPEN
       : mode === "toast" && (toast?.actions?.length ?? 0) > 1
         ? TOAST_WIDE
       : mode === "expanded" && tab === "radio"
@@ -830,6 +878,7 @@ export default function Island() {
     calm: cfg.reduceMotion,
     radio,
     focus,
+    timers,
     battery,
     system,
     net,
@@ -898,8 +947,8 @@ export default function Island() {
       content = (
         <TuckHandle
           hover={hover}
-          tone={cap.rec.active ? REC_TONE : playing ? (track.tint ?? "#fff") : focus.active ? "var(--accent)" : null}
-          live={cap.rec.active || playing || focus.active}
+          tone={cap.rec.active ? REC_TONE : playing ? (track.tint ?? "#fff") : clock ? "var(--accent)" : null}
+          live={cap.rec.active || playing || !!clock}
           ping={ping}
         />
       );
@@ -915,7 +964,7 @@ export default function Island() {
       );
       break;
     case "timer":
-      content = <TimerCompact focus={focus} />;
+      content = <TimerCompact clock={clock!} />;
       break;
     case "rec":
       content = <RecCompact rec={cap.rec} now={now} />;
@@ -1090,7 +1139,7 @@ export default function Island() {
         onMouseLeave={live ? undefined : () => setDomHover(false)}
         onClick={open}
       >
-        {focus.active && <TimerBubble focus={focus} />}
+        {clock && <TimerBubble clock={clock} />}
       </div>
 
       {warming && (
