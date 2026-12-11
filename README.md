@@ -24,6 +24,9 @@ sizes, docks, shows and hides them.
 - **Auto-dock, alignment guides and four auto-arrange modes** (grid, columns, cascade, ring)
 - **A Dynamic Island** at the top of the screen — music, focus timer, system stats, today and a
   file shelf you drag files onto, with live pop-outs for track changes, the charger, finished timers and captured notes
+- **A music player on the island** — your songs and playlists, mixes that keep one artist from
+  playing twice in a row, crossfade, and slowed + reverb, sped up, bass boost and 8D sound; it can
+  be Windows' default player, so a song opened from Explorer plays on the island
 - **Captures from the island** — screenshots with an annotator, screen and voice recording, a colour
   picker with palettes and mixes, and one switch that mutes every microphone
 - **A volume mixer** — every app, output and input, with per-app output devices and live meters
@@ -131,11 +134,11 @@ A black pill at the top centre of your main display that grows into whatever is 
 | Idle | The time, plus one quiet fact: charging, low battery, or the outside temperature |
 | Music | The album cover and a live equaliser tinted with the cover's own colour; while a line is being sung, the pill widens to show it, in time with the song |
 | Focus timer | A progress ring and the time left; beside music it splits off into its own bubble. The Focus tab also holds up to four **timers** at once (1 minute to 1 hour, one click each) and a **stopwatch** with laps. Whichever is counting shows in the pill |
-| Reminders | Type a time at the start or end of a quick-capture line and it becomes a reminder: `call mom in 20m`, `at 17:30 stand-up`, `dentist tomorrow at 9`, `۲۰ دقیقه دیگه زنگ بزن`, `فردا ساعت ۹ دندانپزشک`. With Ctrl+Enter it is also a task, and the Tasks widget shows when it is due. When it comes due, the island chimes and pops out with **Snooze 10 min**, plus **Done** for a task. Upcoming reminders are listed on the Today tab, where you can cancel them. Reminders that came due while Widgeto was closed pop out, marked as missed, when it next starts. They need the island to be on |
-| Hover | Opens into a panel of tabs: **Now playing** (cover, title, source app, lyrics that follow the song and seek when clicked, drag-to-seek, shuffle, previous / play / next, repeat off / all / one, and a system volume slider with mute), **Radio** (internet stations by country, language or genre, with favourites), **Focus** (focus / break / long break, start, pause, reset, sessions today), **System** (CPU, memory, battery, network), **Today** (time, date, weather) and **Ask AI** (a question box, see [Ask AI](#ask-ai)), plus **Capture** and **Mixer** (below), **Toggles** and the **Shelf** |
+| Reminders | Type a time at the start or end of a quick-capture line and it becomes a reminder: `call mom in 20m`, `at 17:30 stand-up`, `dentist tomorrow at 9`, `۲۰ دقیقه دیگه زنگ بزن`, `فردا ساعت ۹ دندانپزشک`. With Ctrl+Enter it is also a task, and the Tasks widget shows when it is due. When it comes due, the island chimes and pops out with **Snooze 10 min**, plus **Done** for a task. Today's reminders are listed on the Today tab, and the later ones under **Next days**, where you can cancel them. Reminders that came due while Widgeto was closed pop out, marked as missed, when it next starts. They need the island to be on |
+| Hover | Opens into a panel of tabs: **Music** (whatever is playing, in Widgeto's own player or any other app: cover, title, source app, lyrics that follow the song and seek when clicked, drag-to-seek, shuffle, previous / play / next, repeat off / all / one, and a volume slider; with your own music under it, see [Music player](#music-player)), **Radio** (internet stations by country, language or genre, with favourites), **Focus** (focus / break / long break, start, pause, reset, sessions today), **System** (CPU, memory, battery, network), **Today** (the date, and the sky where you are: blue by day, amber at sunrise and in the evening, dark with stars and tonight's moon at night, with the sun or moon crossing it, and the temperature, high and low, rain chance and next sunrise or sunset on it; **Next days** opens the coming days) and **Ask AI** (a question box, see [Ask AI](#ask-ai)), plus **Capture** and **Mixer** (below), **Toggles** and the **Shelf** |
 | Toggles | A tab of quick switches: **Keep awake** (click for an hour, again for no time limit, again for off), **Wi-Fi**, **Bluetooth**, **Dark mode** for Windows and apps, and a **brightness** slider. It controls a laptop's own screen through Windows, and external monitors over DDC/CI. Anything your PC doesn't have is left out |
-| Shelf | Drag files or folders from Explorer, the desktop or a browser's downloads up to the top of the screen: the island opens and takes them, even when it's tucked away. The shelf keeps the paths, not copies, and remembers them across restarts. Drag them back out to wherever they need to go (an email, a chat, another folder), or click to pick some and **Copy path**, **Show in folder**, **Zip**, convert a picture to **PNG** or **JPG**, make a smaller copy (**1920**, **1280** or **800 px**), or send a text file to **Ask AI**. **Copy files** puts them on the clipboard so they paste into Explorer or any app, and **Paste from the clipboard** brings copied files (or a copied picture, saved as a PNG) onto the shelf. Right-click a file for its own menu; **pin** the ones you keep reaching for and they stay first and survive **Clear**. Shift-click picks a run of files, and the wheel scrolls the row. New files (a zip, a converted picture) are saved next to the originals, which are never changed, and land on the shelf. Double-click a file to open it |
-| Volume | Change the volume from the keyboard, the mixer or by **scrolling over the island**, and it shows a live volume bar |
+| Shelf | Drag files or folders from Explorer, the desktop or a browser's downloads onto the island: it opens and takes them. Tucked away, it comes out once the file is held on the handle for a moment, so a file carried past along the top of the screen is left alone. The shelf keeps the paths, not copies, and remembers them across restarts. Drag them back out to wherever they need to go (an email, a chat, another folder), or click to pick some and **Copy path**, **Show in folder**, **Zip**, convert a picture to **PNG** or **JPG**, make a smaller copy (**1920**, **1280** or **800 px**), or send a text file to **Ask AI**. **Copy files** puts them on the clipboard so they paste into Explorer or any app, and **Paste from the clipboard** brings copied files (or a copied picture, saved as a PNG) onto the shelf. Right-click a file for its own menu; **pin** the ones you keep reaching for and they stay first and survive **Clear**. Shift-click picks a run of files, and the wheel scrolls the row. New files (a zip, a converted picture) are saved next to the originals, which are never changed, and land on the shelf. Double-click a file to open it |
+| Volume | Change the volume from the keyboard, the mixer or by **scrolling over the closed island** (open, scroll over the Music card), and it shows a live volume bar |
 | Privacy | A green dot while an app uses the camera, an orange one for the microphone, with the app's name in the open panel and a pop-out when one starts |
 | Live activity | Pops out for a few seconds on a new track, charger in or out, low battery, a finished focus session (with a soft chime), a note saved from quick capture, an app turning on the mic or camera, Caps Lock, or a Bluetooth device connecting or leaving. A connected device's pop-out shows its battery level, and another pops out when that battery drops to 20% and again at 10%. Devices that were already connected when Widgeto started are not announced. The Toggles tab shows what is connected, with the battery |
 | Copy text | `Ctrl+Alt+T`, or the button in the open panel, freezes the screen so you can drag a box over any text and copy it; a copied image offers **Copy text** too. Read on your PC by Windows, in the languages Windows can recognise |
@@ -146,6 +149,35 @@ size of the largest shape and transparent around it; a small native watcher make
 the island itself click-through, and tucks the island away while a full-screen game, video or
 presentation is in front. Turn it off, or turn off the pop-outs, in
 **Dynamic Island** in the manager, where a live preview shows every change as you make it.
+
+With more than seven tabs switched on, the tab strip keeps the first five, plus the one you are on
+when it is further along, and an **All tabs** button lays out every tab with its name. Pin
+the tabs you use most there and the header keeps those instead.
+
+The island's weather is for **Automatic** (the Weather widget's city, when one was picked there,
+or else roughly where this PC is), **My location**, or **A city** of your own, under **Dynamic
+Island → Weather for**. The **Live weather** scene brings rain, snow or fireflies to the closed
+island as the sky does.
+
+## Music player
+
+The island plays your own music too. Open the **Music** tab: what is playing sits on top, and your
+music under it. When another app is playing as well, click the Music tab again to switch the top between the two
+(or show a ⇄ button for it, under **Dynamic Island → Switch players**). A song that is paused stays
+on top until something else plays.
+
+| What | How |
+|---|---|
+| Songs | Widgeto looks through Windows' Music folder, or the folders you pick under **Dynamic Island → Music player**, and reads titles, artists, albums and covers from the files. Songs you open from Explorer or with **Open files** play too |
+| Queue, Songs, Playlists | The list under the player: reorder or trim the queue and save it as a playlist, search every song, add songs to playlists with **+**, rename, delete and play playlists |
+| Mix | Pick two or more playlists and mix them into a new one, shuffled so the same artist never plays twice in a row when it can be helped |
+| Sound | Original, **Slowed + reverb**, **Sped up**, **Bass boost**, **8D audio**, **Lo-fi** or your own mix of speed, reverb, bass and muffle, changed live. Crossfade between songs for up to 12 seconds. A playlist can keep its own sound and crossfade |
+| Fold and resize | The chevron folds the list away, leaving the player with room for the lyrics. Open, drag the island's bottom edge to make the list a little taller or shorter; double-click the edge to put it back |
+| Media keys | The keyboard's media keys and the Windows media flyout control it |
+| Default player | **Set as default player** in the settings registers Widgeto for audio files and opens Windows' **Default apps** page to finish; Windows lets only you make that choice. A song you then double-click plays on the island without opening the manager |
+
+The player runs in the manager's window, so it keeps playing with the island closed or tucked.
+Starting the radio pauses it, and the other way round.
 
 ## Notices from scripts and apps
 

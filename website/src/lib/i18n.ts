@@ -57,6 +57,7 @@ const en = {
       "Synced lyrics",
       "Your own music player",
       "Mixed playlists & slowed + reverb",
+      "Today’s sky, day and night",
       "Online radio",
       "Capture & mixer tabs",
       "Camera & mic dots",
@@ -65,6 +66,7 @@ const en = {
       "Edge glow & scenes",
       "Hides for full-screen",
       "Scroll to switch tabs",
+      "Pin the tabs you use most",
     ],
   },
   tools: {
@@ -191,6 +193,7 @@ const fa: Strings = {
       "متن ترانه‌ی همگام",
       "پخش‌کننده‌ی موسیقی خودتان",
       "میکس پلی‌لیست‌ها و آهنگ آهسته + اکو",
+      "آسمان امروز، در روز و شب",
       "رادیوی آنلاین",
       "زبانه‌های ضبط و میکسر",
       "نشانگر دوربین و میکروفون",
@@ -199,6 +202,7 @@ const fa: Strings = {
       "درخشش لبه و صحنه‌ها",
       "پنهان در تمام‌صفحه",
       "جابه‌جایی زبانه‌ها با اسکرول",
+      "سنجاق زبانه‌های پرکاربرد",
     ],
   },
   tools: {

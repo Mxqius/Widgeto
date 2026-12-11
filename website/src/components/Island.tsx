@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowBigUp,
@@ -19,9 +19,7 @@ import {
   Pause,
   Play,
   Radio,
-  Repeat,
   ScanText,
-  Shuffle,
   SkipBack,
   SlidersHorizontal,
   SkipForward,
@@ -45,7 +43,7 @@ type Base = "idle" | "media" | "timer" | "rec";
 export type ToastKind =
   | "track" | "radio" | "copy" | "text" | "charging" | "focus" | "note" | "mic" | "camera" | "caps"
   | "shot" | "colour" | "muted" | "saved";
-type Tab = "music" | "player" | "radio" | "focus" | "capture" | "mixer" | "system" | "today";
+type Tab = "music" | "radio" | "focus" | "capture" | "mixer" | "system" | "today";
 
 /** The app's own shape table, in px. */
 const SHAPES = {
@@ -513,8 +511,7 @@ function ToastView({ kind }: { kind: ToastKind; s: IslandState }) {
 /* -------------------------------------------------------- expanded panel -- */
 
 const TABS: { id: Tab; icon: typeof Music2; label: string }[] = [
-  { id: "music", icon: Music2, label: "Now playing" },
-  { id: "player", icon: ListMusic, label: "Player" },
+  { id: "music", icon: Music2, label: "Music" },
   { id: "radio", icon: Radio, label: "Radio" },
   { id: "focus", icon: Timer, label: "Focus" },
   { id: "capture", icon: Camera, label: "Capture" },
@@ -596,7 +593,6 @@ function ExpandedView({ api }: { api: IslandApi }) {
             transition={{ duration: 0.16 }}
           >
             {s.tab === "music" && <MusicTab api={api} />}
-            {s.tab === "player" && <PlayerTab />}
             {s.tab === "radio" && <RadioTab />}
             {s.tab === "focus" && <FocusTab api={api} />}
             {s.tab === "capture" && <CaptureTab api={api} />}
@@ -605,61 +601,6 @@ function ExpandedView({ api }: { api: IslandApi }) {
             {s.tab === "today" && <TodayTab />}
           </motion.div>
         </AnimatePresence>
-      </div>
-    </div>
-  );
-}
-
-function MusicTab({ api }: { api: IslandApi }) {
-  const { s, set } = api;
-  const [t, setT] = useState(88);
-  useInterval(() => setT((x) => (x + 1) % 241), s.playing ? 1000 : null);
-  const VolIcon = s.muted ? VolumeX : s.level < 50 ? Volume1 : Volume2;
-  return (
-    <div className="flex h-full flex-col justify-between">
-      <div className="flex items-center gap-3">
-        <Cover size={46} radius={12} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[14px] font-semibold">Night Drive</div>
-          <div className="truncate text-[12px] text-white/55">The Midnight · Music app</div>
-        </div>
-        <Equalizer playing={s.playing} color="#a78bff" height={14} />
-      </div>
-      <div className="flex items-center gap-2.5 text-[10.5px] font-medium tabular-nums text-white/50">
-        <span>{mmss(t)}</span>
-        <div className="h-[4px] flex-1 overflow-hidden rounded-full bg-white/15">
-          <div className="h-full rounded-full bg-[#a78bff] transition-[width] duration-1000 ease-linear" style={{ width: `${(t / 241) * 100}%` }} />
-        </div>
-        <span>-{mmss(241 - t)}</span>
-      </div>
-      <div className="flex items-center">
-        <div className="flex items-center gap-4 text-white/85">
-          <Shuffle size={14} className="text-white/45" />
-          <SkipBack size={16} className="fill-current" />
-          <button
-            onClick={() => set({ playing: !s.playing })}
-            className="grid size-9 place-items-center rounded-full bg-white text-black transition-transform active:scale-90"
-            aria-label={s.playing ? "Pause" : "Play"}
-          >
-            {s.playing ? <Pause size={15} className="fill-current" /> : <Play size={15} className="ml-0.5 fill-current" />}
-          </button>
-          <SkipForward size={16} className="fill-current" />
-          <Repeat size={14} className="text-white/45" />
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <button onClick={() => set({ muted: !s.muted })} aria-label="Mute" className="text-white/70">
-            <VolIcon size={14} />
-          </button>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={s.muted ? 0 : s.level}
-            onChange={(e) => set({ level: +e.target.value, muted: +e.target.value === 0 })}
-            className="h-1 w-24 cursor-pointer accent-white"
-            aria-label="Volume"
-          />
-        </div>
       </div>
     </div>
   );
@@ -694,7 +635,7 @@ const STATIONS = [
 
 /* the island's own music player: your songs, playlists mixed together, and a sound for them */
 const SONGS = [
-  { title: "Midnight Drive", by: "Neon Coast", hue: 262 },
+  { title: "Night Drive", by: "The Midnight", hue: 262 },
   { title: "Paper Moons", by: "Lumen", hue: 190 },
   { title: "Glass Garden", by: "Mira Vale", hue: 320 },
 ];
@@ -705,9 +646,12 @@ const LISTS = [
   { name: "Mix · Late night + Focus", hue: 300, mix: true },
 ];
 
-function PlayerTab() {
+/** What is playing, then your own music under it: a sound for it, and playlists to play or mix. */
+function MusicTab({ api }: { api: IslandApi }) {
+  const { s, set } = api;
+  const playing = s.playing;
+  const setPlaying = (on: boolean) => set({ playing: on });
   const [on, setOn] = useState(0);
-  const [playing, setPlaying] = useState(true);
   const [sound, setSound] = useState("Slowed + reverb");
   const [list, setList] = useState(2);
   const song = SONGS[on];
@@ -1013,21 +957,105 @@ function SystemTab() {
   );
 }
 
+/** The sky's colours for each part of the day, as the app paints them. */
+const SKIES = {
+  morning: { top: "#2b7bd4", bottom: "#7ab9ef", orb: "#fde68a", title: "Morning" },
+  day: { top: "#2b7bd4", bottom: "#7ab9ef", orb: "#fde68a", title: "Day" },
+  dawn: { top: "#5a5a9c", bottom: "#ec9563", orb: "#ffd29a", title: "Sunrise" },
+  dusk: { top: "#574f7e", bottom: "#ee8645", orb: "#ffc07a", title: "Evening" },
+  night: { top: "#12141c", bottom: "#05060a", orb: "#e4e8ff", title: "Night" },
+} as const;
+const MOONS = ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"];
+/** A sunrise at 7:00 and a sunset at 17:30, for the demo; the app has the real ones. */
+const RISE = 7;
+const SET = 17.5;
+const W = 468;
+const H = 152;
+
+/**
+ * Today as the app draws it: the sky where you are, by your own clock here.
+ * The sun (or the moon, after dark) crosses the arc as the hours go by.
+ */
 function TodayTab() {
   const now = useNow(1000);
-  const date = useMemo(() => now.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" }), [now]);
+  const h = now.getHours() + now.getMinutes() / 60;
+  const night = h < RISE - 0.5 || h > SET + 0.6;
+  const part = night ? "night" : h < RISE + 0.6 ? "dawn" : h > SET - 0.6 ? "dusk" : h < (RISE + SET) / 2 ? "morning" : "day";
+  const sky = SKIES[part];
+  // how far across: through the day for the sun, through the night for the moon
+  const f = night ? (((h - SET + 24) % 24) / (24 - (SET - RISE))) : Math.min(0.92, Math.max(0.08, (h - RISE) / (SET - RISE)));
+  const a = Math.PI * (0.93 - 0.86 * f);
+  const at = { x: W / 2 + 252 * Math.cos(a), y: H + 58 - 176 * Math.sin(a) };
+  const age = (((now.getTime() - Date.UTC(2000, 0, 6, 18, 14)) / 86_400_000 / 29.530588853) % 1 + 1) % 1;
+  const moon = MOONS[Math.round(age * 8) % 8];
+  const off = age < 0.5 ? -(age / 0.5) * 18 : ((1 - age) / 0.5) * 18;
+  const nextSun = night || h < RISE ? "07:00" : "17:30";
+  const arc = `M ${W / 2 - 252} ${H + 58} A 252 176 0 0 1 ${W / 2 + 252} ${H + 58}`;
+  const subtitle = night ? moon : part === "dawn" || part === "dusk" ? "Golden hour" : "Mostly clear";
   return (
-    <div className="flex h-full items-center justify-between">
-      <div>
-        <div className="text-[44px] leading-none font-semibold tracking-tight tabular-nums">
-          {pad(now.getHours())}:{pad(now.getMinutes())}
-        </div>
-        <div className="mt-2 text-[13px] text-white/55">{date}</div>
+    <div className="relative -mx-4 -mt-3 -mb-4 h-[calc(100%+28px)] overflow-hidden text-white">
+      <div
+        className="absolute inset-0 transition-[background] duration-1000"
+        style={{
+          background: `linear-gradient(180deg, transparent 55%, rgba(0,0,0,.26)), linear-gradient(180deg, ${sky.top}, ${sky.bottom})`,
+          maskImage: "linear-gradient(180deg, transparent 0, #000 40px)",
+          WebkitMaskImage: "linear-gradient(180deg, transparent 0, #000 40px)",
+        }}
+      >
+        <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full" preserveAspectRatio="xMidYMax slice" aria-hidden>
+          <defs>
+            <radialGradient id="site-orb">
+              <stop offset="0%" stopColor={sky.orb} stopOpacity="0.85" />
+              <stop offset="32%" stopColor={sky.orb} stopOpacity="0.32" />
+              <stop offset="100%" stopColor={sky.orb} stopOpacity="0" />
+            </radialGradient>
+            <clipPath id="site-moon">
+              <circle cx={at.x} cy={at.y} r="9" />
+            </clipPath>
+          </defs>
+          {night &&
+            Array.from({ length: 12 }, (_, i) => (
+              <circle key={i} cx={((i * 53 + 7) % 96) * 4.68} cy={40 + ((i * 37) % 46)} r="1" fill="#fff" opacity={0.25 + (i % 4) * 0.15} />
+            ))}
+          <motion.path d={arc} fill="none" stroke={night ? "rgba(255,255,255,.12)" : "rgba(255,255,255,.34)"} strokeWidth="13" style={{ filter: "blur(5px)" }}
+            initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: [0.3, 0.7, 0.3, 1] }} />
+          <motion.path d={arc} fill="none" stroke={night ? "rgba(255,255,255,.4)" : "rgba(255,255,255,.85)"} strokeWidth="1.4"
+            initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, delay: 0.06, ease: [0.3, 0.7, 0.3, 1] }} />
+          <motion.g initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.25, type: "spring", stiffness: 260, damping: 14 }}
+            style={{ transformOrigin: `${at.x}px ${at.y}px` }}>
+            <circle cx={at.x} cy={at.y} r="52" fill="url(#site-orb)" />
+            {night ? (
+              <>
+                <circle cx={at.x} cy={at.y} r="9" fill="#f4f6ff" />
+                <circle cx={at.x + off} cy={at.y} r="9" clipPath="url(#site-moon)" fill="#2a2e3d" opacity="0.82" />
+              </>
+            ) : (
+              <circle cx={at.x} cy={at.y} r="9" fill="#fffbea" style={{ filter: `drop-shadow(0 0 6px ${sky.orb})` }} />
+            )}
+          </motion.g>
+        </svg>
       </div>
-      <div className="text-right">
-        <CloudSun size={34} className="ml-auto text-white/90" />
-        <div className="mt-1 text-[20px] font-semibold">21°</div>
-        <div className="text-[11.5px] text-white/50">Partly cloudy · Amsterdam</div>
+      <div className="relative flex h-full flex-col px-4 pt-3 pb-4" style={{ textShadow: "0 1px 10px rgba(0,0,0,.22)" }}>
+        <div className="flex items-start justify-between">
+          <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.07 }}>
+            <div className="text-[18px] leading-tight font-bold tracking-tight">{sky.title}</div>
+            <div className="mt-0.5 text-[11.5px] font-semibold opacity-75">{subtitle}</div>
+          </motion.div>
+          <motion.div className="text-right" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12 }}>
+            <div className="text-[26px] leading-none font-semibold tracking-tight tabular-nums">{night ? "14°" : "21°"}</div>
+            <div className="mt-1 text-[10px] font-semibold opacity-70">Amsterdam</div>
+          </motion.div>
+        </div>
+        <motion.div
+          className="mt-auto flex items-center justify-center gap-2 self-center text-[10.5px] font-semibold tabular-nums opacity-90"
+          initial={{ opacity: 0, y: 6 }} animate={{ opacity: 0.9, y: 0 }} transition={{ delay: 0.24 }}
+        >
+          <span>H 23° · L 12°</span>
+          <span className="size-[3px] rounded-full bg-current opacity-45" />
+          <span>Feels {night ? "12°" : "20°"}</span>
+          <span className="size-[3px] rounded-full bg-current opacity-45" />
+          <span>{nextSun === "07:00" ? "Sunrise" : "Sunset"} {nextSun}</span>
+        </motion.div>
       </div>
     </div>
   );

@@ -19,7 +19,7 @@ export function WeatherWidget() {
       </Say>
       <div className="mt-1.5 flex items-center gap-1.5">
         <CloudSun size={20} strokeWidth={2} className="shrink-0" />
-        <Say className="text-[25px]">partly</Say>
+        <Say className="text-[25px]">cloudy</Say>
       </div>
     </Pad>
   );
