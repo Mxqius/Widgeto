@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  fetchBattery, fetchNet, fetchSystem, fetchWeather,
+  fetchBattery, fetchNet, fetchSystem, fetchWeather, fetchWhereami,
   type BatteryStats,
 } from "@/shared/ipc/commands";
 import type { Mic } from "@/shared/ipc/capture";
@@ -12,9 +12,10 @@ import { isTauri } from "@/shared/lib/env";
 import { invoke, useIslandBridge, useTauriEvent, type Simulate } from "./data/bridge";
 import { useVolume } from "./data/useVolume";
 import { useIslandMedia } from "./data/useMedia";
-import { useIslandLyrics } from "./data/useLyrics";
+import { useIslandLyrics, useLyricsHidden } from "./data/useLyrics";
 import { useIslandRadio, type RadioRemote } from "./data/useIslandRadio";
 import { useIslandPlayer, type PlayerRemote } from "./data/useIslandPlayer";
+import { MUSIC_LIST_DEFAULT, MUSIC_LIST_MAX_H, MUSIC_LIST_MIN, useMusicTab } from "./data/useMusicTab";
 import { useFocus, type FocusMode } from "./data/useFocus";
 import { useActivities, type Activity } from "./data/useActivities";
 import { useAsk } from "./data/useAsk";
@@ -27,8 +28,9 @@ import { IdleCompact, LyricCompact, MediaCompact, PlayerCompact, PrivacyDots, Ra
 import { CAMERA_TONE, MIC_TONE } from "./views/glyphs";
 import { Toast } from "./views/Toast";
 import { TuckHandle } from "./views/TuckHandle";
-import { Expanded, preloadPanels, TAB_ORDER, type ExpandedProps, type Tab } from "./views/Expanded";
+import { Expanded, preloadPanels, TAB_ORDER, tabMenuHeight, type ExpandedProps, type Tab } from "./views/Expanded";
 import { ResizeHandles, useAskSize, type Size } from "./views/ResizeHandles";
+import { todayFacts, todayHeight } from "./views/TodayPanel";
 import { digits, t, useT } from "./i18n";
 import { fmtNumber } from "@/shared/i18n/format";
 import { getLang, isRtl } from "@/shared/i18n/locale";
@@ -39,6 +41,7 @@ import { leftOf as timeLeft, useTimers } from "./data/useTimers";
 import { useDuration } from "./views/TimersPanel";
 import { SAMPLE_DROP, useWorkbench } from "./data/useWorkbench";
 import { RestEffect } from "@/shared/island/RestEffect";
+import { sceneOf, skyAt } from "@/shared/weather/sky";
 
 type Mode = "hidden" | "tucked" | "idle" | "media" | "timer" | "rec" | "volume" | "toast" | "expanded";
 /** What counts as an activity for the glow and the scene: everything shown in the closed island but rest. */
@@ -62,8 +65,15 @@ const SHAPES: Record<Mode, Shape> = {
   expanded: { w: 468, h: 192, r: 40 },
 };
 
+/**
+ * The open island is as wide as what it shows needs: the plain tabs keep the
+ * first size, and the ones with more on them (a player, a list, a forecast)
+ * open wider rather than squeezing it in.
+ */
+const WIDE = 528;
+
 /** The Radio tab opens taller: room for a row or two of stations under the controls. */
-const RADIO_OPEN: Shape = { w: 468, h: 262, r: 40 };
+const RADIO_OPEN: Shape = { w: WIDE, h: 262, r: 40 };
 
 /** The Capture tab is as tall as what it shows, and the Mixer has a list. */
 const CAPTURE_OPEN: Record<CaptureView, Shape> = {
@@ -71,24 +81,36 @@ const CAPTURE_OPEN: Record<CaptureView, Shape> = {
   colour: { w: 468, h: 384, r: 40 },
   recent: { w: 468, h: 320, r: 40 },
 };
-const MIXER_OPEN: Shape = { w: 468, h: 340, r: 40 };
+const MIXER_OPEN: Shape = { w: WIDE, h: 340, r: 40 };
 /** The Focus tab: its Focus · Timers · Stopwatch switch on top of the panel. */
 const FOCUS_OPEN: Shape = { w: 468, h: 236, r: 40 };
 /** Quick toggles: a row of tiles with the brightness slider under them. */
 const TOGGLES_OPEN: Shape = { w: 468, h: 210, r: 40 };
 /** The workbench: the files on one side, the tools for them on the other. */
-const WORKBENCH_OPEN: Shape = { w: 468, h: 286, r: 40 };
-/** How far below the top edge a file being dragged up is caught, in island units. */
-const DROP_REACH = 72;
+const WORKBENCH_OPEN: Shape = { w: WIDE, h: 286, r: 40 };
+/** System: four readings across, with room for their numbers. */
+const SYSTEM_OPEN: Shape = { w: WIDE, h: 192, r: 40 };
+/** Today is as tall as what it has to show (see todayHeight); never less than this. */
+const TODAY_MIN_H = 160;
+/** How far around the island a file being dragged up is caught, in island units. */
+const DROP_MARGIN = 14;
+/** Tucked away, a file has to be held over the handle this long before the island comes out for it. */
+const TUCK_HOLD_MS = 1200;
 /** A pop-out with more than one button. */
 const TOAST_WIDE: Shape = { w: 430, h: 70, r: 34 };
 
 /** The music pill while a line is being sung: room for the words between cover and bars. */
 const MEDIA_LYRICS: Shape = { w: 340, h: 34, r: 17 };
-/** Now playing with the lyrics showing: the transport moves down to make way for them. */
-const LYRICS_OPEN: Shape = { w: 468, h: 316, r: 40 };
-/** The music player: what is on, then a list — the queue, songs or playlists. */
-const PLAYER_OPEN: Shape = { w: 468, h: 340, r: 40 };
+/** The Music tab with its list folded away: the card, and the list's header under it. */
+const MUSIC_OPEN: Shape = { w: WIDE, h: 226, r: 40 };
+/** ...another app's song, which has no list: just the card. */
+const MUSIC_CARD: Shape = { w: WIDE, h: 196, r: 40 };
+/** ...with the lyrics showing: the transport moves down to make way for them. */
+const MUSIC_LYRICS: Shape = { w: WIDE, h: 352, r: 40 };
+/** The own player's sound settings, in the card's place. */
+const MUSIC_SOUND: Shape = { w: WIDE, h: 318, r: 40 };
+/** How much shorter the Music tab is without the list's header line. */
+const LIST_HEADER = 30;
 
 /** Extra pill width per privacy dot, and for the muted microphone. */
 const DOT_W = 13;
@@ -99,8 +121,6 @@ const HUD_MS = 1400;
 const ASK_HOLD_MS = 4000;
 /** How long the open island takes to fold up, before the screen is frozen. */
 const FOLD_MS = 450;
-/** Tabs with something of their own to scroll. */
-const OWN_WHEEL: Tab[] = ["ask", "player", "radio", "mixer", "capture", "workbench"];
 /** One notch of the scroll wheel over the island. */
 const WHEEL_STEP = 0.04;
 
@@ -201,6 +221,8 @@ export default function Island() {
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;
   const [tab, setTab] = useState<Tab>("today");
+  // the open island is showing every tab at once
+  const [tabMenu, setTabMenu] = useState(false);
   // Which tab fits what is going on; filled in below, once the feeds are read.
   // It is asked as the island opens, so the open island is drawn once, on the
   // right tab, instead of on the last one and then again on the right one.
@@ -337,13 +359,35 @@ export default function Island() {
   }, []);
   const benchOnRef = useRef(benchOn);
   benchOnRef.current = benchOn;
-  // The native watcher sees a drag-and-drop coming up to the top edge before
+  // Tucked away, a file passing over the top edge is no reason to come out:
+  // it has to be held on the handle a moment first, which the handle shows
+  // by reaching out while it waits.
+  const [arming, setArming] = useState(false);
+  const armTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const near = useCallback(() => {
+    if (droppingRef.current || armTimer.current) return;
+    if (!tuckedRef.current) return startDrop();
+    setArming(true);
+    armTimer.current = setTimeout(() => {
+      armTimer.current = undefined;
+      setArming(false);
+      startDrop();
+    }, TUCK_HOLD_MS);
+  }, [startDrop]);
+  const away = useCallback(() => {
+    clearTimeout(armTimer.current);
+    armTimer.current = undefined;
+    setArming(false);
+    endDrop();
+  }, [endDrop]);
+  useEffect(() => () => clearTimeout(armTimer.current), []);
+  // The native watcher sees a drag-and-drop coming up to the island before
   // the drop target does: open on the workbench right away, so there is
   // somewhere to drop without ever reaching for the tab.
-  useTauriEvent<boolean>(ISLAND_EVT.dragNear, (near) => {
+  useTauriEvent<boolean>(ISLAND_EVT.dragNear, (on) => {
     if (!benchOnRef.current) return;
-    if (near) startDrop();
-    else endDrop();
+    if (on) near();
+    else away();
   });
   useTauriEvent<FileDrag>(ISLAND_EVT.files, (d) => {
     if (!benchOnRef.current) return;
@@ -351,10 +395,15 @@ export default function Island() {
     if (d.kind === "enter") {
       if (d.paths.length) {
         setIncoming(d.paths);
-        startDrop();
+        near();
       }
-    } else if (d.kind === "drop") takeDrop(d.paths);
-    else endDrop();
+    } else if (d.kind === "drop") {
+      // dropped on the handle before it came out: still taken
+      clearTimeout(armTimer.current);
+      armTimer.current = undefined;
+      setArming(false);
+      takeDrop(d.paths);
+    } else away();
   });
   // the browser preview has nothing to drag; DevPanel pretends
   const simulateDrop = useCallback(() => {
@@ -421,22 +470,32 @@ export default function Island() {
   const track = useIslandMedia();
   const radio = useIslandRadio();
   const player = useIslandPlayer();
+  const music = useMusicTab(player, track);
+  // back to the player whenever the island closes
+  const setSoundOpen = music.setSoundOpen;
+  useEffect(() => {
+    if (!expanded) setSoundOpen(false);
+  }, [expanded, setSoundOpen]);
   const { data: battery } = usePoll(fetchBattery, 20_000, live, live ? undefined : SAMPLE_BATTERY);
-  // the Weather widget's city: follow it as soon as it changes, once typing settles
+  // the island's city (or the Weather widget's): follow it as soon as it
+  // changes, once typing settles; or roughly where this PC is
   const place = useSettled(cfg.weatherPlace, 800);
   const at = cfg.weatherAt;
-  const weatherFn = useCallback(
-    () => fetchWeather(place ?? "", at?.lat, at?.lon),
-    [place, at?.lat, at?.lon],
-  );
+  const here = cfg.weatherHere;
+  const weatherFn = useCallback(async () => {
+    if (!here) return fetchWeather(place ?? "", at?.lat, at?.lon);
+    const me = await fetchWhereami();
+    if (me.lat == null || me.lon == null) throw new Error("no location");
+    return fetchWeather(me.city ?? "", me.lat, me.lon);
+  }, [here, place, at?.lat, at?.lon]);
   const { data: weatherRaw } = usePoll(
     weatherFn,
     15 * 60_000,
-    live && !!place,
+    live && (here || !!place),
     live ? undefined : SAMPLE_WEATHER,
-    at ? `${place}@${at.lat},${at.lon}` : place,
+    here ? "here" : at ? `${place}@${at.lat},${at.lon}` : place,
   );
-  const weather = live && !place ? undefined : weatherRaw;
+  const weather = live && !here && !place ? undefined : weatherRaw;
 
   // tucked, pop-outs wait (and go stale) instead of covering the top of the screen
   // a reminder or a finished timer comes out of the tuck to be seen; behind a
@@ -476,10 +535,33 @@ export default function Island() {
   const { data: net } = usePoll(fetchNet, 2000, live && sysActive, live ? undefined : SAMPLE_NET);
 
   const now = useNow(1000);
+  // the days ahead, opened under Today's sky card
+  const [todayMore, setTodayMore] = useState(false);
+  // where the sun is at the weather's place, for its glyph, its card and the scene
+  const sky = weather ? skyAt(weather, now) : "day";
+  const scene = cfg.effect === "weather" ? sceneOf(weather, sky) : cfg.effect;
 
   // tucked away or behind a full-screen app, nobody is reading along
   const unseen = tucked || (fullscreen && cfg.hideInFullscreen && !expanded);
-  const lyrics = useIslandLyrics(track, cfg.lyrics, !unseen);
+  const lyricsShown = useLyricsHidden();
+  const lyrics = useIslandLyrics(
+    { key: track.key, media: track.media, positionAt: track.positionAt, playing: !!track.media?.playing },
+    cfg.lyrics,
+    !unseen,
+    lyricsShown,
+  );
+  // the own player's songs have words too, looked up the same way
+  const song = player.state.current;
+  const ownMedia = useMemo(
+    () => (song ? { title: song.title, artist: song.artist, durationSec: player.state.durationSec || song.secs } : undefined),
+    [song, player.state.durationSec],
+  );
+  const ownLyrics = useIslandLyrics(
+    { key: song ? `own:${song.id}` : null, media: ownMedia, positionAt: player.positionAt, playing: player.state.playing },
+    cfg.lyrics,
+    !unseen,
+    lyricsShown,
+  );
 
   /* ---------------------------------------------------------------- volume */
   const [hud, setHud] = useState(false);
@@ -509,12 +591,12 @@ export default function Island() {
     if (was.muted !== nativeVolume.muted || Math.abs(was.level - nativeVolume.level) > 0.004) showHud();
   }, [nativeVolume, showHud]);
 
-  // scroll anywhere on the island to change the volume
+  // scroll over the closed island to change the volume; open, only the Music
+  // tab's card does (it turns the volume it shows), and every other tab keeps
+  // the wheel for its own lists
   const wheelAcc = useRef(0);
   const onWheel = (e: React.WheelEvent) => {
-    if (tucked || !cfg.wheelVolume) return;
-    // these scroll what they show instead
-    if (expanded && OWN_WHEEL.includes(tab)) return;
+    if (tucked || expanded || !cfg.wheelVolume) return;
     wheelAcc.current += e.deltaY;
     if (Math.abs(wheelAcc.current) < 40) return;
     volume.nudge(wheelAcc.current < 0 ? WHEEL_STEP : -WHEEL_STEP);
@@ -741,7 +823,7 @@ export default function Island() {
     if (cap.rec.active && tabs.includes("capture")) return "capture";
     if (cfg.defaultTab !== "auto" && tabs.includes(cfg.defaultTab)) return cfg.defaultTab;
     const wanted: Tab[] = [
-      ...(player.on ? (["player"] as const) : []),
+      ...(player.on ? (["media"] as const) : []),
       ...(track.media?.playing ? (["media"] as const) : []),
       ...(radio.on ? (["radio"] as const) : []),
       ...(clock ? (["focus"] as const) : []),
@@ -781,8 +863,13 @@ export default function Island() {
                 : "idle";
   const bubble = mode === "media" && !!clock;
   // between lines — an intro, a solo — it is the ordinary music pill again
-  const sung = mode === "media" && !radioPill && !playerPill ? lyrics.line : null;
-  const lyricsOpen = mode === "expanded" && tab === "media" && lyrics.open;
+  const sung = mode !== "media" || radioPill ? null : playerPill ? ownLyrics.line : lyrics.line;
+  // the Music tab: its list open, the sound settings, or the card with room for the lyrics
+  const musicTab = mode === "expanded" && tab === "media";
+  const musicSound = musicTab && music.soundOpen;
+  const musicList = musicTab && music.listOpen;
+  const deckLyrics = music.src === "own" ? ownLyrics : lyrics;
+  const musicLyrics = musicTab && !musicSound && !music.listOpen && deckLyrics.open;
 
   // the pill grows a little to make room for the privacy dots
   const camOn = privacy.camera.length > 0;
@@ -797,8 +884,20 @@ export default function Island() {
   // even, like every other width, so a centred island sits on whole pixels at rest too
   const extra =
     compact && (camOn || micOn || micOff) ? even((camOn ? DOT_W : 0) + (micOn ? DOT_W : 0) + (micOff ? OFF_W : 0) + 4) : 0;
+  // the window, in island units: everything inside is drawn at `scale`
+  const scale = cfg.scale;
+  const room = { w: ISLAND_WINDOW.width / scale, h: ISLAND_WINDOW.height / scale };
+  const notch = cfg.style === "notch";
+  const top = notch ? 0 : cfg.top;
+
+  // Today grows with its forecast and reminders, up to the room the window has
+  const todayH = todayHeight(todayFacts(weather, reminders.list, now, todayMore));
+  const todayShape = useMemo<Shape>(
+    () => ({ w: WIDE, h: Math.min(Math.max(TODAY_MIN_H, todayH), room.h - top - BOTTOM_ROOM), r: 40 }),
+    [todayH, room.h, top],
+  );
   const base =
-    mode === "tucked" && hover
+    mode === "tucked" && (hover || arming)
       ? TUCKED_HOVER
       : mode === "expanded" && tab === "capture"
         ? CAPTURE_OPEN[captureView]
@@ -814,19 +913,23 @@ export default function Island() {
         ? TOAST_WIDE
       : mode === "expanded" && tab === "radio"
         ? RADIO_OPEN
-      : mode === "expanded" && tab === "player"
-        ? PLAYER_OPEN
-        : lyricsOpen
-          ? LYRICS_OPEN
+      : mode === "expanded" && tab === "system"
+        ? SYSTEM_OPEN
+      : mode === "expanded" && tab === "today"
+        ? todayShape
+      : musicTab
+        ? musicSound
+          ? MUSIC_SOUND
+          : musicLyrics
+            ? music.listShown
+              ? MUSIC_LYRICS
+              : { ...MUSIC_LYRICS, h: MUSIC_LYRICS.h - LIST_HEADER }
+            : music.listShown
+              ? MUSIC_OPEN
+              : MUSIC_CARD
           : sung
             ? MEDIA_LYRICS
             : SHAPES[mode];
-
-  // the window, in island units: everything inside is drawn at `scale`
-  const scale = cfg.scale;
-  const room = { w: ISLAND_WINDOW.width / scale, h: ISLAND_WINDOW.height / scale };
-  const notch = cfg.style === "notch";
-  const top = notch ? 0 : cfg.top;
 
   // once there is an answer to read, the Ask chat takes the size it was dragged to
   const askSize = useAskSize();
@@ -834,10 +937,21 @@ export default function Island() {
   const askMax: Size = { w: room.w - ISLAND_SIDE_PAD * 2, h: room.h - top - BOTTOM_ROOM };
   const chatW = even(Math.min(askSize.size.w, askMax.w) - 1);
   const chatH = Math.min(askSize.size.h, askMax.h);
-  const shape = useMemo<Shape>(
-    () => (chatting ? { w: chatW, h: chatH, r: base.r } : { w: base.w + extra, h: base.h, r: base.r }),
-    [base, extra, chatting, chatW, chatH],
-  );
+  // the open music list is as tall as it was dragged to, within a little of its first size
+  const listMax: Size = { w: MUSIC_LIST_MIN.w, h: Math.min(MUSIC_LIST_MAX_H, askMax.h) };
+  const listH = Math.min(music.size.size.h, listMax.h);
+  // with every tab laid out it is only as tall as they are, and as wide as it
+  // was, so the button that opened them stays under the pointer
+  const menuH =
+    mode === "expanded" && tabMenu ? tabMenuHeight(tabs.filter((t) => t !== "ask" || ai).length) : 0;
+  const shape = useMemo<Shape>(() => {
+    const own = chatting
+      ? { w: chatW, h: chatH, r: base.r }
+      : musicList
+        ? { w: base.w, h: listH, r: base.r }
+        : { w: base.w + extra, h: base.h, r: base.r };
+    return menuH ? { ...own, h: menuH } : own;
+  }, [base, extra, chatting, chatW, chatH, musicList, listH, menuH]);
 
   // the spring follows the direction of the change
   const prevShape = useRef(shape);
@@ -858,11 +972,14 @@ export default function Island() {
   const shapeRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
   const earsRef = useRef<HTMLDivElement>(null);
-  // where a file dragged up from anywhere is caught: a strip along the top
-  // edge as wide as the open workbench, so it need not land on the pill itself
+  // where a file dragged up is caught: the island as it is now and a little
+  // around it, so a file carried along the top of the screen past it is left alone
   const zone = useMemo(
-    () => (benchOn && mode !== "hidden" ? { x: leftOf(cfg.align, WORKBENCH_OPEN.w, room.w), w: WORKBENCH_OPEN.w, h: top + DROP_REACH } : null),
-    [benchOn, mode, cfg.align, room.w, top],
+    () =>
+      benchOn && mode !== "hidden"
+        ? { x: x - DROP_MARGIN, w: shape.w + DROP_MARGIN * 2, h: (mode === "tucked" ? 0 : top) + shape.h + DROP_MARGIN }
+        : null,
+    [benchOn, mode, x, shape.w, shape.h, top],
   );
   useHitReport({ live, mode, shape, x, pairW, top, ear, scale, resizing, zone, shapeRef, bubbleRef });
   // glass only shows through a translucent island, and never under a tucked handle
@@ -880,20 +997,28 @@ export default function Island() {
     tab: forTab,
     tabs,
     setTab,
+    onMenu: setTabMenu,
     onTuck: () => setTucked(true),
     now,
     h24: cfg.clock24h,
     track,
     lyrics,
+    ownLyrics,
+    musicSwitch: cfg.musicSwitch,
+    wheelVolume: cfg.wheelVolume,
     calm: cfg.reduceMotion,
     radio,
     player,
+    music,
     focus,
     timers,
     battery,
     system,
     net,
     weather,
+    sky,
+    todayMore,
+    onTodayMore: setTodayMore,
     temp,
     volume,
     privacy,
@@ -959,7 +1084,7 @@ export default function Island() {
     case "tucked":
       content = (
         <TuckHandle
-          hover={hover}
+          hover={hover || arming}
           tone={cap.rec.active ? REC_TONE : playerPill ? (player.tint ?? "#fff") : playing ? (track.tint ?? "#fff") : clock ? "var(--accent)" : null}
           live={cap.rec.active || playerPill || playing || !!clock}
           ping={ping}
@@ -968,12 +1093,17 @@ export default function Island() {
       break;
     case "media":
       if (sung) key = "media-lyrics";
-      content = playerPill ? (
+      // a line being sung takes the pill, whichever player is singing it
+      content = sung ? (
+        playerPill ? (
+          <LyricCompact art={player.art} tint={player.tint} playing={player.state.playing} line={sung} />
+        ) : (
+          <LyricCompact art={track.art} tint={track.tint} playing={!!track.media?.playing} line={sung} />
+        )
+      ) : playerPill ? (
         <PlayerCompact player={player} />
       ) : radioPill ? (
         <RadioCompact radio={radio} />
-      ) : sung ? (
-        <LyricCompact track={track} line={sung} />
       ) : (
         <MediaCompact track={track} />
       );
@@ -992,6 +1122,7 @@ export default function Island() {
           show={cfg.idle}
           battery={battery}
           weather={weather}
+          night={sky === "night" || sky === "dusk"}
           temp={temp}
         />
       );
@@ -1093,8 +1224,8 @@ export default function Island() {
               // a new size (another tab) is a new scene, faded in, rather than
               // the old one's lights jumping to where the new size puts them;
               // a chat being dragged bigger keeps its scene and stretches it
-              key={chatting ? "chat" : `${shape.w}x${shape.h}`}
-              effect={cfg.effect}
+              key={menuH ? "tab-menu" : chatting ? "chat" : musicList ? "music-list" : `${shape.w}x${shape.h}`}
+              effect={scene}
               on={look}
               w={shape.w}
               h={shape.h}
@@ -1105,7 +1236,7 @@ export default function Island() {
           {content}
         </Crossfade>
         {extra > 0 && <PrivacyDots camera={camOn} mic={micOn} off={micOff} />}
-        {chatting && (
+        {chatting && !menuH && (
           <ResizeHandles
             size={{ w: chatW, h: chatH }}
             max={askMax}
@@ -1113,6 +1244,20 @@ export default function Island() {
             scale={scale}
             onSize={askSize.set}
             onDone={askSize.save}
+            onActive={setResizing}
+          />
+        )}
+        {musicList && !menuH && (
+          <ResizeHandles
+            size={{ w: shape.w, h: listH }}
+            min={MUSIC_LIST_MIN}
+            max={listMax}
+            reset={MUSIC_LIST_DEFAULT}
+            only={["s"]}
+            align={cfg.align}
+            scale={scale}
+            onSize={music.size.set}
+            onDone={music.size.save}
             onActive={setResizing}
           />
         )}

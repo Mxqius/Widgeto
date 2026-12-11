@@ -6,7 +6,9 @@
  */
 import type { AiTarget } from "@/shared/ai/client";
 import type { Lang } from "@/shared/i18n/locale";
-import type { CaptureOptions, IslandAlign, IslandEffect, IslandGlow, IslandIdle, IslandLookWhen, IslandStyle, IslandTab } from "@/shared/types/settings";
+import type {
+  CaptureOptions, IslandAlign, IslandEffect, IslandGlow, IslandIdle, IslandLookWhen, IslandMusicSwitch, IslandStyle, IslandTab,
+} from "@/shared/types/settings";
 
 export const ISLAND_LABEL = "island";
 
@@ -166,10 +168,14 @@ export interface IslandConfig {
   effect: IslandEffect;
   /** when the glow and the scene show */
   lookWhen: IslandLookWhen;
-  /** the Weather widget's place, reused so the island needs no setting of its own */
+  /** the place the weather is for: the island's own city, or the Weather widget's */
   weatherPlace: string | null;
   /** its coordinates, when the place was picked from the city search */
   weatherAt: { lat: number; lon: number } | null;
+  /** look up roughly where this PC is instead, and show the weather there */
+  weatherHere: boolean;
+  /** how the Music tab switches between Now playing and your own player */
+  musicSwitch: IslandMusicSwitch;
   focus: { focusMin: number; shortMin: number; longMin: number };
   capture: CaptureOptions;
   /** the capture shortcuts, to show beside their buttons */

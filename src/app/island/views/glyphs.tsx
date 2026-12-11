@@ -1,14 +1,31 @@
 import {
-  AlarmClock, AudioLines, BatteryCharging, Bell, BellRing, Bluetooth, CircleCheck, CircleX, Gamepad2, Headphones, Keyboard, LoaderCircle, Mouse, Smartphone, Speaker, BatteryLow, BatteryMedium, CaseUpper, Cloud, CloudLightning, CloudRain, CloudSnow,
-  CloudSun, ClipboardCheck, Coffee, Download, Image, Mic, MicOff, Pipette, PlugZap, ScanText, StickyNote, Sun, Timer,
+  AlarmClock, AudioLines, BatteryCharging, Bell, BellRing, Bluetooth, CircleCheck, CircleX, Gamepad2, Headphones, Keyboard, LoaderCircle, Mouse, Smartphone, Speaker, BatteryLow, BatteryMedium, CaseUpper, Cloud, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow,
+  CloudSun, Moon, ClipboardCheck, Coffee, Download, Image, Mic, MicOff, Pipette, PlugZap, ScanText, StickyNote, Sun, Timer,
   Video, Volume1, Volume2, VolumeX,
 } from "lucide-react";
 import type { Volume, Weather } from "@/shared/ipc/commands";
 import type { ActivityIcon } from "../data/useActivities";
 
-export function WeatherGlyph({ icon, size, className }: { icon: Weather["icon"]; size: number; className?: string }) {
-  const I = { sun: Sun, part: CloudSun, cloud: Cloud, rain: CloudRain, snow: CloudSnow, storm: CloudLightning }[icon] ?? Cloud;
-  const tone = icon === "sun" ? "#fcd34d" : icon === "part" ? "#fde68a" : "#cbd5e1";
+/** The sky as a glyph: the moon in place of the sun after dark. */
+export function WeatherGlyph({ icon, size, night, className }: { icon: Weather["icon"]; size: number; night?: boolean; className?: string }) {
+  const I =
+    night && icon === "sun"
+      ? Moon
+      : night && icon === "part"
+        ? CloudMoon
+        : ({ sun: Sun, part: CloudSun, cloud: Cloud, fog: CloudFog, rain: CloudRain, snow: CloudSnow, storm: CloudLightning }[icon] ?? Cloud);
+  const tone =
+    night && (icon === "sun" || icon === "part")
+      ? "#c7d2fe"
+      : icon === "sun"
+        ? "#fcd34d"
+        : icon === "part"
+          ? "#fde68a"
+          : icon === "storm"
+            ? "#fde047"
+            : icon === "rain"
+              ? "#93c5fd"
+              : "#cbd5e1";
   return <I size={size} className={className} style={{ color: tone }} />;
 }
 

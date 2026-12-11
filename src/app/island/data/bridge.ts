@@ -37,6 +37,8 @@ export const DEFAULT_ISLAND_CONFIG: IslandConfig = {
   lookWhen: "rest",
   weatherPlace: null,
   weatherAt: null,
+  weatherHere: false,
+  musicSwitch: "tab",
   focus: { focusMin: 25, shortMin: 5, longMin: 15 },
   capture: {
     shotFolder: "",

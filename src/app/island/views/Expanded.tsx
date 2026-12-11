@@ -1,14 +1,13 @@
 import {
-  AlarmClock, ArrowDown, ListMusic, ArrowUp, ArrowUpRight, BatteryCharging, BatteryMedium, CalendarDays, ChevronsUp, Cpu, Gauge, MemoryStick, MicVocal,
-  Music, Pause, Play, Radio, Repeat, Repeat1, RotateCcw, ScanText, Shuffle, SkipBack, SkipForward, SlidersVertical,
+  ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpRight, BatteryCharging, BatteryMedium, CalendarDays, ChevronsUp, Cpu, Gauge, LayoutGrid, MemoryStick,
+  Music, Pause, Pin, Play, Radio, RotateCcw, ScanText, SlidersVertical,
   Sparkles, SquareDashedMousePointer, Timer, ToggleRight, Wrench, X,
 } from "lucide-react";
 import type { Reminder } from "@/shared/widgets/inbox";
-import { whenLabel } from "@/shared/reminders/label";
-import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { BatteryStats, NetStats, SystemStats, Weather } from "@/shared/ipc/commands";
 import type { Privacy } from "@/shared/island/protocol";
-import { ampm, appLabel, bytesPerSec, clock, mmss } from "../lib/format";
+import { appLabel, bytesPerSec, clock, mmss } from "../lib/format";
 import type { Track } from "../data/useMedia";
 import type { IslandLyrics } from "../data/useLyrics";
 import type { Focus, FocusMode } from "../data/useFocus";
@@ -18,7 +17,6 @@ import type { VolumeCtl } from "../data/useVolume";
 import type { AskState } from "../data/useAsk";
 import type { AiTarget } from "@/shared/ai/client";
 import type { IslandTab } from "@/shared/types/settings";
-import { LyricsView } from "@/shared/media/LyricsView";
 import { openManagerSettings } from "@/shared/ai/client";
 import type { CapturePanelProps } from "./CapturePanel";
 import type { WorkbenchPanelProps } from "./WorkbenchPanel";
@@ -26,11 +24,15 @@ import { AskPanel } from "./AskPanel";
 import { RadioPanel } from "./RadioPanel";
 import type { RadioRemote } from "../data/useIslandRadio";
 import type { PlayerRemote } from "../data/useIslandPlayer";
-import { Art, Bar, Equalizer, Ring, Slider } from "./parts";
-import { CAMERA_TONE, MIC_TONE, VolumeGlyph, WeatherGlyph } from "./glyphs";
+import type { MusicTab } from "../data/useMusicTab";
+import { loadMusicList, loadSoundPanel, MusicPanel } from "./MusicTab";
+import type { IslandMusicSwitch } from "@/shared/types/settings";
+import { Bar, Ring } from "./parts";
+import { CAMERA_TONE, MIC_TONE } from "./glyphs";
 import { fmtDate } from "@/shared/i18n/format";
 import { getLang, isRtl } from "@/shared/i18n/locale";
-import { conditionLabel } from "@/shared/i18n/weather";
+import type { Sky } from "@/shared/weather/sky";
+import { TodayPanel } from "./TodayPanel";
 import { digits, useT } from "../i18n";
 
 // opened now and then, so they are not part of the island's own start-up;
@@ -40,12 +42,10 @@ const loadCapture = () => import("./CapturePanel");
 const loadMixer = () => import("./MixerPanel");
 const loadToggles = () => import("./TogglesPanel");
 const loadWorkbench = () => import("./WorkbenchPanel");
-const loadPlayer = () => import("./PlayerPanel");
 const CapturePanel = lazy(loadCapture);
 const MixerPanel = lazy(loadMixer);
 const TogglesPanel = lazy(() => loadToggles().then((m) => ({ default: m.TogglesPanel })));
 const WorkbenchPanel = lazy(() => loadWorkbench().then((m) => ({ default: m.WorkbenchPanel })));
-const PlayerPanel = lazy(loadPlayer);
 
 /** Fetch the panels that load on demand ahead of time; safe to call more than once. */
 export function preloadPanels() {
@@ -53,14 +53,14 @@ export function preloadPanels() {
   void loadMixer().catch(() => {});
   void loadToggles().catch(() => {});
   void loadWorkbench().catch(() => {});
-  void loadPlayer().catch(() => {});
+  void loadMusicList().catch(() => {});
+  void loadSoundPanel().catch(() => {});
 }
 
 export type Tab = IslandTab;
 
 const TABS = [
-  { id: "media", icon: Music, label: "Now playing" },
-  { id: "player", icon: ListMusic, label: "Player" },
+  { id: "media", icon: Music, label: "Music" },
   { id: "radio", icon: Radio, label: "Radio" },
   { id: "focus", icon: Timer, label: "Focus" },
   { id: "capture", icon: SquareDashedMousePointer, label: "Capture" },
@@ -75,20 +75,74 @@ const TABS = [
 /** Every tab, in the order the strip shows them. */
 export const TAB_ORDER: Tab[] = TABS.map((x) => x.id);
 
+/**
+ * The strip shows every tab up to this many. Past it the strip would crowd the
+ * header, so it keeps the tabs you pinned (the first few until you pin any),
+ * the tab you are on if it is not one of them, and a button that lays all of
+ * them out with their names.
+ */
+const STRIP_MAX = 7;
+const STRIP_KEEP = 5;
+/** As many as the header has room for beside the menu button and the clock. */
+const PIN_MAX = 8;
+/** The tabs pinned to the header, remembered across restarts. */
+const PINS_KEY = "widgeto.island.headerTabs";
+
+function readPins(): Tab[] | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(PINS_KEY) ?? "null");
+    return Array.isArray(v) ? v.filter((x): x is Tab => TAB_ORDER.includes(x)) : null;
+  } catch {
+    return null;
+  }
+}
+
+function usePins() {
+  const [pins, setPins] = useState<Tab[] | null>(readPins);
+  const save = (next: Tab[]) => {
+    setPins(next);
+    try {
+      localStorage.setItem(PINS_KEY, JSON.stringify(next));
+    } catch {
+      /* storage unavailable: it just won't be remembered */
+    }
+  };
+  return [pins, save] as const;
+}
+/** One tab's place along the strip: its width and the gap after it. */
+const STRIP_STEP = 36;
+
+/** How tall the open island is with every tab laid out: the header, and the rows of tiles (see .island-tab-menu). */
+export function tabMenuHeight(count: number) {
+  const rows = Math.ceil(count / 5);
+  // padding above, header, gap, the line about pinning, the rows with 6px between them, padding below
+  return 12 + 28 + 12 + 22 + rows * 54 + (rows - 1) * 6 + 16;
+}
+
 export interface ExpandedProps {
   tab: Tab;
   /** the tabs switched on */
   tabs: Tab[];
   setTab: (t: Tab) => void;
+  /** every tab is laid out in place of the panel, so the island takes that size */
+  onMenu: (open: boolean) => void;
   now: number;
   h24: boolean;
   track: Track;
   lyrics: IslandLyrics;
+  /** the words for the own player's song */
+  ownLyrics: IslandLyrics;
+  /** how the Music tab's sound settings open */
+  musicSwitch: IslandMusicSwitch;
+  /** scrolling over the Music tab's card turns the volume */
+  wheelVolume: boolean;
   /** reduced motion */
   calm: boolean;
   radio: RadioRemote;
   /** Widgeto's own music player */
   player: PlayerRemote;
+  /** the Music tab's card and list */
+  music: MusicTab;
   focus: Focus;
   /** countdowns and the stopwatch, beside the focus timer */
   timers: Timers;
@@ -96,6 +150,11 @@ export interface ExpandedProps {
   system: SystemStats | undefined;
   net: NetStats | undefined;
   weather: Weather | undefined;
+  /** where the sun is at the weather's place */
+  sky: Sky;
+  /** Today's days ahead, opened under its sky card */
+  todayMore: boolean;
+  onTodayMore: (more: boolean) => void;
   temp: (c: number) => string;
   volume: VolumeCtl;
   privacy: Privacy;
@@ -120,12 +179,38 @@ export function Expanded(p: ExpandedProps) {
   const t = useT();
   const d = new Date(p.now);
   const tabs = TABS.filter((x) => p.tabs.includes(x.id) && (x.id !== "ask" || p.ai));
+  const many = tabs.length > STRIP_MAX;
+  const [pins, setPins] = usePins();
+  const pinned = pins ? tabs.filter((x) => pins.includes(x.id)) : [];
+  const kept = !many ? tabs : pinned.length ? pinned : tabs.slice(0, STRIP_KEEP);
   // a long strip leaves no room for the date; Today has it
-  const crowded = tabs.length > 6;
-  // and a longer one sits its tabs a little closer together
-  const tight = tabs.length > 9;
-  const step = tight ? 32 : 36;
-  const i = tabs.findIndex((x) => x.id === p.tab);
+  const crowded = kept.length + (many ? 1 : 0) > 6;
+  const isPinned = (id: Tab) => kept.some((x) => x.id === id);
+  const togglePin = (id: Tab) => {
+    const now = kept.map((x) => x.id);
+    const on = now.includes(id);
+    // always one in the header, and never more than it has room for
+    if (on ? now.length <= 1 : now.length >= PIN_MAX) return;
+    setPins(TAB_ORDER.filter((x) => (x === id ? !on : now.includes(x))));
+  };
+  const spill = many && !kept.some((x) => x.id === p.tab) ? tabs.find((x) => x.id === p.tab) : undefined;
+  const strip = spill ? [...kept, spill] : kept;
+  const i = strip.findIndex((x) => x.id === p.tab);
+  // all the tabs, with their names, in place of the panel
+  const [menu, setMenu] = useState(false);
+  const [menuFor, setMenuFor] = useState(p.tab);
+  if (menuFor !== p.tab) {
+    setMenuFor(p.tab);
+    setMenu(false);
+  }
+  const { onMenu } = p;
+  // before paint, so the grid is never shown at the size of the panel it replaced
+  useLayoutEffect(() => {
+    if (!menu) return;
+    onMenu(true);
+    return () => onMenu(false);
+  }, [menu, onMenu]);
+  const files = p.workbench.bench.files.length;
   // the strip runs the other way in Persian, and so must the thumb under it
   const dir = isRtl(getLang()) ? -1 : 1;
   // The panel it opens on arrives with the island itself, which already fades
@@ -135,33 +220,80 @@ export function Expanded(p: ExpandedProps) {
   const [switched, setSwitched] = useState(false);
   if (!switched && p.tab !== openedOn) setSwitched(true);
   // scrolling over the tab strip walks along it, one tab a notch
+  // the Music tab, clicked again, switches between Now playing and your own player
+  const switchByTab = p.musicSwitch !== "button";
+  const otherName =
+    p.music.other === "own" ? t("Your music") : appLabel(p.track.media?.app ?? null) || t("Now playing");
   const onTabWheel = useWheelSteps((step) => {
-    const next = tabs[Math.min(tabs.length - 1, Math.max(0, i + step))];
+    const at = tabs.findIndex((x) => x.id === p.tab);
+    const next = tabs[Math.min(tabs.length - 1, Math.max(0, at + step))];
     if (next && next.id !== p.tab) p.setTab(next.id);
   });
   return (
     <div className="flex h-full flex-col px-4 pt-3 pb-4">
       <header className="flex h-7 shrink-0 items-center justify-between">
-        <nav className={`relative flex gap-1 ${tight ? "is-tight" : ""}`} role="tablist" onWheel={onTabWheel}>
-          <span className="island-tab-thumb" style={{ transform: `translateX(${dir * i * step}px)` }} />
-          {tabs.map(({ id, icon: I, label }) => (
+        <nav className="relative flex gap-1" role="tablist" onWheel={onTabWheel}>
+          <span
+            className={`island-tab-thumb ${menu ? "is-away" : ""}`}
+            style={{ transform: `translateX(${dir * (menu ? strip.length : i) * STRIP_STEP}px)` }}
+          />
+          {strip.map(({ id, icon: I, label }) => {
+            const here = p.tab === id && !menu;
+            const music = id === "media" && switchByTab;
+            // somewhere to go on a second click: the other player, or back from the sound settings
+            const sound = music && p.music.soundOpen;
+            const more = music && (sound || !!p.music.other);
+            return (
             <button
               key={id}
               role="tab"
               aria-selected={p.tab === id}
-              title={t(label)}
-              onClick={() => p.setTab(id)}
-              className={`island-tab ${p.tab === id ? "is-on" : ""}`}
+              title={
+                sound && here
+                  ? t("Back to the player")
+                  : more && here
+                    ? t("Music · click again for {name}", { name: otherName })
+                    : t(label)
+              }
+              onClick={() => {
+                setMenu(false);
+                if (music && here) p.music.tabAgain();
+                else p.setTab(id);
+              }}
+              className={`island-tab ${here ? "is-on" : ""} ${id === spill?.id ? "is-spill" : ""} ${more ? "has-more" : ""}`}
             >
               <I size={14} />
               {/* how many files are on the workbench */}
-              {id === "workbench" && p.workbench.bench.files.length > 0 && (
-                <span key={p.workbench.bench.files.length} className="island-tab-badge">
-                  {digits(p.workbench.bench.files.length)}
+              {id === "workbench" && files > 0 && (
+                <span key={files} className="island-tab-badge">
+                  {digits(files)}
                 </span>
               )}
             </button>
-          ))}
+            );
+          })}
+          {/* beside the buttons rather than in one: a button may not hold another */}
+          {switchByTab && p.tab === "media" && !menu && i >= 0 && (
+            <SwitchHint music={p.music} name={otherName} at={i * STRIP_STEP} />
+          )}
+          {many && (
+            <button
+              type="button"
+              title={t("All tabs")}
+              aria-label={t("All tabs")}
+              aria-expanded={menu}
+              onClick={() => setMenu(!menu)}
+              className={`island-tab ${menu ? "is-on" : ""}`}
+            >
+              <LayoutGrid size={14} />
+              {/* the workbench's files, when it is one of the tabs folded in here */}
+              {!menu && files > 0 && !strip.some((x) => x.id === "workbench") && tabs.some((x) => x.id === "workbench") && (
+                <span key={files} className="island-tab-badge">
+                  {digits(files)}
+                </span>
+              )}
+            </button>
+          )}
         </nav>
         <span className="flex items-center text-[11.5px] font-semibold text-white/45">
           <PrivacyChip privacy={p.privacy} short={crowded} />
@@ -199,8 +331,65 @@ export function Expanded(p: ExpandedProps) {
         </span>
       </header>
 
-      <div key={p.tab} className={`island-panel min-h-0 flex-1 pt-3 ${switched ? "" : "is-first"}`}>
-        {p.tab === "media" && <MediaPanel track={p.track} lyrics={p.lyrics} calm={p.calm} now={p.now} volume={p.volume} />}
+      {menu && (
+        <div className="island-panel island-tab-menu min-h-0 flex-1 pt-3" role="menu" onKeyDown={(e) => e.key === "Escape" && setMenu(false)}>
+          <div className="island-tab-menu-note">
+            <Pin size={10} /> {t("Pin the tabs you use most to keep them in the header")}
+          </div>
+          {tabs.map(({ id, icon: I, label }) => {
+            const on = isPinned(id);
+            const full = !on && kept.length >= PIN_MAX;
+            return (
+              <div key={id} className="island-tab-cell relative min-w-0">
+                <button
+                  role="menuitem"
+                  className={`island-tab-tile h-full w-full ${p.tab === id ? "is-on" : ""}`}
+                  onClick={() => {
+                    setMenu(false);
+                    p.setTab(id);
+                  }}
+                >
+                  <I size={16} />
+                  <span className="truncate">{t(label)}</span>
+                  {id === "workbench" && files > 0 && <span className="island-tab-badge">{digits(files)}</span>}
+                </button>
+                <button
+                  type="button"
+                  className={`island-tab-pin ${on ? "is-on" : ""}`}
+                  aria-pressed={on}
+                  disabled={full || (on && kept.length <= 1)}
+                  title={on ? t("Unpin from the header") : full ? t("The header is full: unpin one first") : t("Pin to the header")}
+                  aria-label={on ? t("Unpin from the header") : t("Pin to the header")}
+                  onClick={() => togglePin(id)}
+                >
+                  {on ? <Pin size={10} className="fill-current" /> : <Pin size={10} />}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div
+        key={p.tab}
+        // kept, out of sight, under the tabs: a half-typed question or a scrolled list waits
+        style={menu ? { display: "none" } : undefined}
+        className={`island-panel min-h-0 flex-1 pt-3 ${switched ? "" : "is-first"}`}
+      >
+        {p.tab === "media" && (
+          <MusicPanel
+            music={p.music}
+            player={p.player}
+            track={p.track}
+            lyrics={p.lyrics}
+            ownLyrics={p.ownLyrics}
+            calm={p.calm}
+            now={p.now}
+            volume={p.volume}
+            wheelVolume={p.wheelVolume}
+            musicSwitch={p.musicSwitch}
+            onFocusChange={p.onAskFocus}
+          />
+        )}
         {p.tab === "radio" && <RadioPanel radio={p.radio} onFocusChange={p.onAskFocus} />}
         {p.tab === "focus" && <FocusTab focus={p.focus} timers={p.timers} now={p.now} />}
         <Suspense fallback={null}>
@@ -208,7 +397,6 @@ export function Expanded(p: ExpandedProps) {
           {p.tab === "mixer" && <MixerPanel />}
           {p.tab === "toggles" && <TogglesPanel h24={p.h24} />}
           {p.tab === "workbench" && <WorkbenchPanel {...p.workbench} />}
-          {p.tab === "player" && <PlayerPanel player={p.player} now={p.now} onFocusChange={p.onAskFocus} />}
         </Suspense>
         {p.tab === "system" && <SystemPanel system={p.system} net={p.net} battery={p.battery} />}
         {p.tab === "today" && (
@@ -216,10 +404,14 @@ export function Expanded(p: ExpandedProps) {
             now={d}
             h24={p.h24}
             weather={p.weather}
+            sky={p.sky}
+            calm={p.calm}
             temp={p.temp}
             battery={p.battery}
             reminders={p.reminders}
             onCancelReminder={p.onCancelReminder}
+            more={p.todayMore}
+            onMore={p.onTodayMore}
           />
         )}
         {p.tab === "ask" && p.ai && (
@@ -259,177 +451,51 @@ function useWheelSteps(onStep: (step: 1 | -1) => void) {
   };
 }
 
-/* ---------------------------------------------------------------- media */
+/** How long the Music tab is open before the hint comes, so it never greets you at the door. */
+const HINT_AFTER_MS = 1400;
+/** ...and how long it stays: it sits over the song's title, so not for good. */
+const HINT_FOR_MS = 7000;
 
-function MediaPanel({ track, lyrics, calm, now, volume }: {
-  track: Track;
-  lyrics: IslandLyrics;
-  calm: boolean;
-  now: number;
-  volume: VolumeCtl;
-}) {
+/**
+ * "Click again for Spotify": once in a while, under the Music tab, until the
+ * second click has been found. Only while there is another player to go to.
+ */
+function SwitchHint({ music, name, at }: { music: MusicTab; name: string; at: number }) {
   const t = useT();
-  const m = track.media;
-  const [scrub, setScrub] = useState<number | null>(null);
-
-  if (!m?.title) {
-    return (
-      <div className="flex h-full flex-col justify-between">
-        <div className="flex items-center gap-3">
-          <Art src={null} size={46} radius={12} className="opacity-40" />
-          <div className="min-w-0">
-            <div className="text-[14px] font-bold text-white/85">{t("Nothing playing")}</div>
-            <div className="truncate text-[11.5px] font-medium text-white/45">
-              {t("Play in Spotify, Telegram, a browser or any player")}
-            </div>
-          </div>
-        </div>
-        <div className="flex justify-end">
-          <VolumeControl volume={volume} wide />
-        </div>
-      </div>
-    );
-  }
-
-  const dur = m.durationSec ?? 0;
-  const pos = scrub !== null ? scrub * dur : track.positionAt(now);
-  const tint = track.tint ?? "#fff";
-  const src = appLabel(m.app);
-  // a flag the player did not send means "probably fine", not "disabled"
-  const can = (flag: boolean | null | undefined) => flag !== false;
-  const repeat = m.repeat ?? "none";
-  const by = [m.artist ?? m.album, src].filter(Boolean).join(" · ");
-
+  const want = music.hint && !!music.other && !music.soundOpen;
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!want) return setShown(false);
+    let off: ReturnType<typeof setTimeout>;
+    const on = setTimeout(() => {
+      setShown(true);
+      music.hintShown();
+      off = setTimeout(() => setShown(false), HINT_FOR_MS);
+    }, HINT_AFTER_MS);
+    return () => {
+      clearTimeout(on);
+      clearTimeout(off);
+    };
+    // counted once per showing, not on every render of the tab
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [want]);
+  if (!want || !shown) return null;
   return (
-    <div className="flex h-full flex-col justify-between">
-      {/* what is playing */}
-      <div className="flex items-center gap-3">
-        <Art src={track.art} size={46} radius={12} className="island-art-lg" />
-        <div className="min-w-0 flex-1">
-          <div dir="auto" className="truncate text-start text-[14px] font-bold tracking-tight text-white">{m.title}</div>
-          <div dir="auto" className="truncate text-start text-[11.5px] font-medium text-white/50">{by || t("Unknown artist")}</div>
-        </div>
-        {lyrics.found && (
-          <button
-            className={`island-icon-btn island-icon-sm island-toggle ${lyrics.open ? "is-on" : ""}`}
-            style={lyrics.open && track.tint ? { color: track.tint } : undefined}
-            title={lyrics.open ? t("Hide lyrics") : t("Show lyrics")}
-            aria-pressed={lyrics.open}
-            onClick={lyrics.toggle}
-          >
-            <MicVocal size={14} />
-          </button>
-        )}
-        <Equalizer playing={m.playing} colour={track.tint ?? undefined} height={14} />
-      </div>
-
-      {lyrics.open && lyrics.found && (
-        <LyricsView
-          key={track.key}
-          lyrics={lyrics.found}
-          index={lyrics.index}
-          tint={tint}
-          size={15}
-          calm={calm}
-          paused={!m.playing}
-          onSeek={can(m.canSeek) ? track.seek : undefined}
-          browse
-          className="island-lyrics my-1.5 min-h-0 flex-1"
-        />
-      )}
-
-      {/* where it is: drag to seek, times either side */}
-      {dur > 0 ? (
-        <div dir="ltr" className="flex items-center gap-2.5 text-[10px] font-semibold tabular-nums text-white/40">
-          <span className={`w-8 ${scrub !== null ? "text-white/85" : ""}`}>{mmss(pos)}</span>
-          <div className="flex-1">
-            <Slider
-              label={t("Seek")}
-              value={pos / dur}
-              colour={tint}
-              disabled={!can(m.canSeek)}
-              glide="1s linear"
-              onChange={setScrub}
-              onCommit={(f) => {
-                setScrub(null);
-                track.seek(f * dur);
-              }}
-            />
-          </div>
-          <span className="w-8 text-right">-{mmss(Math.max(0, dur - pos))}</span>
-        </div>
-      ) : (
-        <div className="text-[10px] font-semibold text-white/35">{t("Live · no timeline")}</div>
-      )}
-
-      {/* transport on the left, volume on the right; transport keeps its order in every language */}
-      <div className="flex items-center justify-between">
-        <div dir="ltr" className="flex items-center gap-1">
-          <button
-            className={`island-icon-btn island-icon-sm island-toggle ${m.shuffle ? "is-on" : ""}`}
-            title={m.shuffle ? t("Shuffle on") : t("Shuffle off")}
-            disabled={!can(m.canShuffle) || m.shuffle == null}
-            onClick={() => void track.send("shuffle")}
-          >
-            <Shuffle size={13} />
-          </button>
-          <button
-            className="island-icon-btn island-icon-sm"
-            title={t("Previous")}
-            disabled={!can(m.canPrev)}
-            onClick={() => void track.send("prev")}
-          >
-            <SkipBack size={16} className="fill-current" />
-          </button>
-          <button
-            className="island-play island-play-sm"
-            title={m.playing ? t("Pause") : t("Play")}
-            onClick={() => void track.send("toggle")}
-          >
-            {m.playing ? <Pause size={15} className="fill-current" /> : <Play size={15} className="ml-0.5 fill-current" />}
-          </button>
-          <button
-            className="island-icon-btn island-icon-sm"
-            title={t("Next")}
-            disabled={!can(m.canNext)}
-            onClick={() => void track.send("next")}
-          >
-            <SkipForward size={16} className="fill-current" />
-          </button>
-          <button
-            className={`island-icon-btn island-icon-sm island-toggle ${repeat !== "none" ? "is-on" : ""}`}
-            title={repeat === "track" ? t("Repeat this track") : repeat === "list" ? t("Repeat all") : t("Repeat off")}
-            disabled={!can(m.canRepeat) || m.repeat == null}
-            onClick={() => void track.send("repeat")}
-          >
-            {repeat === "track" ? <Repeat1 size={13} /> : <Repeat size={13} />}
-          </button>
-        </div>
-        <VolumeControl volume={volume} />
-      </div>
-    </div>
-  );
-}
-
-/** Mute button and a short system-volume slider; the level shows on hover. */
-function VolumeControl({ volume, wide }: { volume: VolumeCtl; wide?: boolean }) {
-  const v = volume.vol;
-  const level = v ? (v.muted ? 0 : v.level) : 0;
-  const t = useT();
-  return (
-    <div className="flex items-center gap-1.5" title={v ? t("Volume {n}%", { n: Math.round(level * 100) }) : undefined}>
+    <span className="island-tab-hint" role="note" style={{ insetInlineStart: at - 6 }} onClick={(e) => e.stopPropagation()}>
+      <ArrowLeftRight size={11} />
+      {t("Click again for {name}", { name })}
       <button
-        className="island-icon-btn island-icon-sm text-white/70"
-        title={v?.muted ? t("Unmute") : t("Mute")}
-        disabled={!v}
-        onClick={volume.toggleMute}
+        type="button"
+        title={t("Got it")}
+        aria-label={t("Got it")}
+        onClick={(e) => {
+          e.stopPropagation();
+          music.hintDone();
+        }}
       >
-        <VolumeGlyph v={v} size={14} />
+        <X size={10} />
       </button>
-      <div className={wide ? "w-40" : "w-24"}>
-        <Slider label={t("Volume")} value={level} disabled={!v} onChange={volume.set} />
-      </div>
-    </div>
+    </span>
   );
 }
 
@@ -670,85 +736,6 @@ function Stat({ icon, label, value, unit, bar, colour, foot }: {
         <Bar value={bar} colour={colour} height={3} />
       </div>
       {foot && <div className="mt-1.5 truncate text-[9.5px] font-semibold text-white/40">{foot}</div>}
-    </div>
-  );
-}
-
-/* ---------------------------------------------------------------- today */
-
-/** How many reminders Today has room for. */
-const TODAY_REMINDERS = 2;
-
-function TodayPanel({ now, h24, weather, temp, battery, reminders, onCancelReminder }: {
-  now: Date;
-  h24: boolean;
-  weather?: Weather;
-  temp: (c: number) => string;
-  battery?: BatteryStats;
-  reminders: Reminder[];
-  onCancelReminder: (id: string) => void;
-}) {
-  const t = useT();
-  const next = reminders.slice(0, TODAY_REMINDERS);
-  const more = reminders.length - next.length;
-  return (
-    <div className="flex h-full items-center justify-between gap-4">
-      <div className="min-w-0">
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-[46px] leading-none font-bold tracking-tight tabular-nums text-white">
-            {clock(now, h24)}
-          </span>
-          {!h24 && <span className="text-[13px] font-bold text-white/45">{ampm(now)}</span>}
-        </div>
-        <div className="mt-2 text-[13px] font-semibold text-white/55">
-          {fmtDate(now, { weekday: "long", day: "numeric", month: "long" })}
-        </div>
-        {next.length > 0 && (
-          <ul className="mt-2 space-y-0.5" aria-label={t("Reminders")}>
-            {next.map((r) => (
-              <li key={r.id} className="group/rem flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-white/60">
-                <AlarmClock size={11} className="shrink-0" style={{ color: "#fbbf24" }} />
-                <span className="shrink-0 tabular-nums text-white/80">{whenLabel(r.at, h24, now)}</span>
-                <span dir="auto" className="min-w-0 truncate">{r.text}</span>
-                <button
-                  type="button"
-                  title={t("Cancel reminder")}
-                  aria-label={t("Cancel reminder")}
-                  onClick={() => onCancelReminder(r.id)}
-                  className="shrink-0 text-white/40 opacity-0 transition-opacity hover:text-white group-hover/rem:opacity-100 focus-visible:opacity-100"
-                >
-                  <X size={11} />
-                </button>
-              </li>
-            ))}
-            {more > 0 && (
-              <li className="text-[10.5px] font-semibold text-white/35">{t("and {n} more", { n: digits(more) })}</li>
-            )}
-          </ul>
-        )}
-      </div>
-
-      {weather ? (
-        <div className="island-card flex items-center gap-3">
-          <WeatherGlyph icon={weather.icon} size={34} />
-          <div className="min-w-0">
-            <div className="text-[24px] leading-none font-bold tabular-nums text-white">{temp(weather.tempC)}</div>
-            <div className="mt-1 max-w-[120px] truncate text-[11.5px] font-semibold text-white/60">
-              {conditionLabel(weather.condition)}
-            </div>
-            <div dir="auto" className="max-w-[120px] truncate text-start text-[10.5px] font-medium text-white/35">{weather.place}</div>
-          </div>
-        </div>
-      ) : battery?.present ? (
-        <div className="island-card text-end">
-          <div className="text-[24px] leading-none font-bold tabular-nums text-white">
-            {digits(`${Math.round(battery.percent)}%`)}
-          </div>
-          <div className="mt-1 text-[11px] font-semibold text-white/45">
-            {battery.charging ? t("Charging") : t("Battery")}
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -49,6 +49,8 @@ export function useWeather(place: string, lat: number | null, lon: number | null
     data: q.data ?? SAMPLE_WEATHER,
     live: !!q.data,
     source: q.data?.source,
+    /** asked and got nothing, not even a stale answer */
+    failed: q.isError && !q.data,
     refetch: q.refetch,
   };
 }

@@ -29,25 +29,59 @@ pub(crate) async fn get_json<T: serde::de::DeserializeOwned>(url: &str) -> Resul
 /* ------------------------------------------------------------------ weather */
 
 /// WMO weather codes collapsed to the handful of icons a widget can show.
+/// Open-Meteo only sends the codes listed in its docs; anything else (a code
+/// added later) is told by its range rather than called a thunderstorm.
 fn condition(code: i64) -> (&'static str, &'static str) {
     match code {
         0 => ("clear", "sun"),
-        1..=2 => ("partly cloudy", "part"),
+        1 => ("mainly clear", "part"),
+        2 => ("partly cloudy", "part"),
         3 => ("overcast", "cloud"),
-        4..=48 => ("fog", "cloud"),
-        49..=57 => ("drizzle", "rain"),
+        45 | 48 => ("fog", "fog"),
+        4..=49 => ("haze", "fog"),
+        50..=57 => ("drizzle", "rain"),
         58..=67 => ("rain", "rain"),
-        68..=77 => ("snow", "snow"),
-        78..=82 => ("showers", "rain"),
-        83..=86 => ("snow showers", "snow"),
-        _ => ("thunderstorm", "storm"),
+        68..=79 => ("snow", "snow"),
+        80..=84 => ("showers", "rain"),
+        85..=86 => ("snow showers", "snow"),
+        87..=94 => ("showers", "rain"),
+        95..=99 => ("thunderstorm", "storm"),
+        _ => ("cloudy", "cloud"),
     }
+}
+
+/// Days since 1970-01-01 for a civil date (Howard Hinnant's algorithm).
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// "2026-12-11T07:45" in the place's own time, with its UTC offset, as Unix ms.
+fn local_to_unix_ms(iso: &str, offset_sec: i64) -> Option<i64> {
+    let (date, time) = iso.split_once('T')?;
+    let mut d = date.split('-').map(|x| x.parse::<i64>());
+    let (y, m, day) = (d.next()?.ok()?, d.next()?.ok()?, d.next()?.ok()?);
+    let mut t = time.split(':').map(|x| x.parse::<i64>());
+    let (hh, mm) = (t.next()?.ok()?, t.next().and_then(|x| x.ok()).unwrap_or(0));
+    let secs = days_from_civil(y, m, day) * 86_400 + hh * 3600 + mm * 60 - offset_sec;
+    Some(secs * 1000)
 }
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct DayForecast {
     day: String,
+    /// YYYY-MM-DD in the place's own calendar, for a weekday in the UI's language
+    date: String,
     icon: String,
+    condition: String,
+    /// the day's highest chance of rain or snow, 0–100
+    #[serde(rename = "rainPct")]
+    rain_pct: Option<i64>,
     #[serde(rename = "hiC")]
     hi_c: i64,
     #[serde(rename = "loC")]
@@ -67,6 +101,12 @@ pub struct Weather {
     wind_kph: i64,
     condition: String,
     icon: String,
+    /// daylight where the place is, as Open-Meteo says it
+    #[serde(rename = "isDay")]
+    is_day: bool,
+    /// today's sunrise and sunset there, as Unix ms; null near the poles
+    sunrise: Option<i64>,
+    sunset: Option<i64>,
     forecast: Vec<DayForecast>,
 }
 
@@ -93,6 +133,12 @@ struct CurrentBlock {
     relative_humidity_2m: f64,
     wind_speed_10m: f64,
     weather_code: i64,
+    #[serde(default = "day_by_default")]
+    is_day: i64,
+}
+
+fn day_by_default() -> i64 {
+    1
 }
 
 #[derive(Deserialize)]
@@ -101,10 +147,18 @@ struct DailyBlock {
     weather_code: Vec<i64>,
     temperature_2m_max: Vec<f64>,
     temperature_2m_min: Vec<f64>,
+    #[serde(default)]
+    sunrise: Vec<Option<String>>,
+    #[serde(default)]
+    sunset: Vec<Option<String>>,
+    #[serde(default)]
+    precipitation_probability_max: Vec<Option<f64>>,
 }
 
 #[derive(Deserialize)]
 struct ForecastResp {
+    #[serde(default)]
+    utc_offset_seconds: i64,
     current: CurrentBlock,
     daily: DailyBlock,
 }
@@ -205,8 +259,8 @@ pub async fn weather(
     };
     let coords = lat.zip(lon).filter(|(a, o)| a.is_finite() && o.is_finite());
     let key = match coords {
-        Some((a, o)) => format!("wx:{a:.3},{o:.3}"),
-        None => format!("wx:{}", place.to_lowercase()),
+        Some((a, o)) => format!("wx2:{a:.3},{o:.3}"),
+        None => format!("wx2:{}", place.to_lowercase()),
     };
 
     through(&key, Duration::from_secs(10 * 60), || async {
@@ -227,24 +281,42 @@ pub async fn weather(
         };
 
         let url = format!(
-            "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=auto"
+            "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&forecast_days=5&timezone=auto"
         );
         let w: ForecastResp = get_json(&url).await?;
         let (label, icon) = condition(w.current.weather_code);
 
-        let forecast = w
-            .daily
+        let daily = &w.daily;
+        let forecast = daily
             .time
             .iter()
-            .zip(&w.daily.weather_code)
-            .zip(w.daily.temperature_2m_max.iter().zip(&w.daily.temperature_2m_min))
-            .map(|((day, &code), (hi, lo))| DayForecast {
-                day: weekday(day),
-                icon: condition(code).1.to_string(),
-                hi_c: hi.round() as i64,
-                lo_c: lo.round() as i64,
+            .enumerate()
+            .zip(&daily.weather_code)
+            .zip(daily.temperature_2m_max.iter().zip(&daily.temperature_2m_min))
+            .map(|(((i, day), &code), (hi, lo))| {
+                let (label, icon) = condition(code);
+                DayForecast {
+                    day: weekday(day),
+                    date: day.clone(),
+                    icon: icon.to_string(),
+                    condition: label.to_string(),
+                    rain_pct: daily
+                        .precipitation_probability_max
+                        .get(i)
+                        .copied()
+                        .flatten()
+                        .map(|p| p.round() as i64),
+                    hi_c: hi.round() as i64,
+                    lo_c: lo.round() as i64,
+                }
             })
             .collect();
+        let offset = w.utc_offset_seconds;
+        let sun = |v: &Vec<Option<String>>| {
+            v.first()
+                .and_then(|x| x.as_deref())
+                .and_then(|iso| local_to_unix_ms(iso, offset))
+        };
 
         Ok(Weather {
             place: name,
@@ -255,6 +327,9 @@ pub async fn weather(
             wind_kph: w.current.wind_speed_10m.round() as i64,
             condition: label.to_string(),
             icon: icon.to_string(),
+            is_day: w.current.is_day != 0,
+            sunrise: sun(&daily.sunrise),
+            sunset: sun(&daily.sunset),
             forecast,
         })
     })
@@ -355,6 +430,23 @@ pub(crate) fn urlencoding(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_times_become_unix_ms() {
+        // 07:45 in Tehran (+03:30) is 04:15 UTC
+        assert_eq!(local_to_unix_ms("2026-12-11T07:45", 12_600), Some(1_796_962_500_000));
+        assert_eq!(local_to_unix_ms("1970-01-01T00:00", 0), Some(0));
+        assert_eq!(local_to_unix_ms("not a time", 0), None);
+    }
+
+    #[test]
+    fn unknown_codes_are_not_storms() {
+        assert_eq!(condition(45).1, "fog");
+        assert_eq!(condition(1).1, "part");
+        assert_eq!(condition(96).1, "storm");
+        assert_eq!(condition(-1).1, "cloud");
+        assert_eq!(condition(150).1, "cloud");
+    }
 
     #[tokio::test]
     #[ignore = "needs network"]

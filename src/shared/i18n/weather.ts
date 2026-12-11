@@ -3,7 +3,10 @@ import { getLang } from "./locale";
 /** Open-Meteo's conditions, as `data.rs` names them, in Persian. */
 const FA: Record<string, string> = {
   clear: "صاف",
+  "mainly clear": "تقریباً صاف",
   "partly cloudy": "نیمه‌ابری",
+  cloudy: "ابری",
+  haze: "غبارآلود",
   overcast: "ابری",
   fog: "مه",
   drizzle: "نم‌نم باران",
@@ -14,9 +17,18 @@ const FA: Record<string, string> = {
   thunderstorm: "رعد و برق",
 };
 
-/** A weather condition in the UI's language; unknown ones pass through. */
-export const conditionLabel = (c: string) => (getLang() === "fa" ? (FA[c.toLowerCase()] ?? c) : c);
+/** One word for each condition, for a tile with room for no more ("partly", alone, says nothing). */
+const SHORT: Record<string, string> = {
+  "mainly clear": "fair",
+  "partly cloudy": "cloudy",
+  "snow showers": "snow",
+  thunderstorm: "storm",
+};
 
-/** The short form a tile has room for: the first word in English, the whole word in Persian. */
+/** A weather condition in the UI's language, as a sentence starts; unknown ones pass through. */
+export const conditionLabel = (c: string) =>
+  getLang() === "fa" ? (FA[c.toLowerCase()] ?? c) : c.charAt(0).toUpperCase() + c.slice(1);
+
+/** The short form a tile has room for: one word in English, the whole label in Persian. */
 export const conditionShort = (c: string) =>
-  getLang() === "fa" ? conditionLabel(c) : c.split(" ")[0];
+  getLang() === "fa" ? (FA[c.toLowerCase()] ?? c) : (SHORT[c.toLowerCase()] ?? c.split(" ")[0]);

@@ -14,7 +14,7 @@ function seeded(seed: number) {
 }
 
 /** How many of each moving thing a scene has: few enough to cost next to nothing. */
-const COUNT: Record<Exclude<IslandEffect, "none" | "ocean">, number> = {
+const COUNT: Record<Exclude<IslandEffect, "none" | "ocean" | "weather">, number> = {
   snow: 16,
   rain: 14,
   embers: 10,
@@ -66,12 +66,14 @@ export const RestEffect = memo(function RestEffect({ effect, on, w, h, radius }:
   h?: number;
   radius?: string;
 }) {
-  if (effect === "none") return null;
+  // a preview of the weather's scene, when nothing has said what the sky is doing
+  const fx = effect === "weather" ? "rain" : effect;
+  if (fx === "none") return null;
   const box: CSSProperties | undefined =
     w === undefined ? undefined : { inset: "auto", top: 0, left: 0, width: w, height: h, borderRadius: radius };
   return (
-    <div className="island-fx" data-fx={effect} data-on={on || undefined} style={box} aria-hidden>
-      {effect === "ocean" ? (
+    <div className="island-fx" data-fx={fx} data-on={on || undefined} style={box} aria-hidden>
+      {fx === "ocean" ? (
         <>
           <s />
           <s />
@@ -79,10 +81,10 @@ export const RestEffect = memo(function RestEffect({ effect, on, w, h, radius }:
         </>
       ) : (
         <>
-          {particles(effect).map((style, i) => (
+          {particles(fx).map((style, i) => (
             <i key={i} style={style} />
           ))}
-          {effect === "rain" &&
+          {fx === "rain" &&
             particles("embers").slice(0, 5).map((style, i) => <u key={i} style={style} />)}
           <b />
         </>

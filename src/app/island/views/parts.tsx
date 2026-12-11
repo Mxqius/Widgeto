@@ -1,5 +1,5 @@
 import { Music } from "lucide-react";
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 /** Album cover, or a tinted note when the player publishes none. */
 export function Art({ src, size, radius, className = "" }: { src: string | null; size: number; radius: number; className?: string }) {
@@ -72,9 +72,11 @@ export function Bar({ value, colour = "var(--accent)", height = 4 }: { value: nu
 /**
  * A pointer-driven slider: click anywhere to jump, drag to scrub. The track
  * thickens under the pointer the way a touch slider does. `onChange` fires
- * while dragging, `onCommit` once on release.
+ * while dragging, `onCommit` once on release. With `tip`, a little bubble over
+ * the end of the fill says the value while it is hovered or dragged, and for a
+ * moment whenever `ping` changes (a turn of the scroll wheel, say).
  */
-export function Slider({ value, onChange, onCommit, colour = "#fff", disabled, label, glide = "180ms ease-out" }: {
+export function Slider({ value, onChange, onCommit, colour = "#fff", disabled, label, glide = "180ms ease-out", tip, ping }: {
   value: number;
   onChange?: (v: number) => void;
   onCommit?: (v: number) => void;
@@ -83,9 +85,22 @@ export function Slider({ value, onChange, onCommit, colour = "#fff", disabled, l
   label: string;
   /** transition for the fill when it moves on its own */
   glide?: string;
+  /** the value as the bubble says it */
+  tip?: (v: number) => string;
+  /** bump to flash the bubble */
+  ping?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<number | null>(null);
+  const [hover, setHover] = useState(false);
+  const [flash, setFlash] = useState(false);
+  const firstPing = useRef(ping);
+  useEffect(() => {
+    if (ping === undefined || ping === firstPing.current) return;
+    setFlash(true);
+    const t = setTimeout(() => setFlash(false), 900);
+    return () => clearTimeout(t);
+  }, [ping]);
   // the pointer handlers can fire again before a re-render; read this
   const dragging = useRef(false);
   const at = (x: number) => {
@@ -112,6 +127,8 @@ export function Slider({ value, onChange, onCommit, colour = "#fff", disabled, l
       aria-disabled={disabled || undefined}
       tabIndex={disabled ? -1 : 0}
       className={`island-slider ${drag !== null ? "is-drag" : ""} ${disabled ? "is-off" : ""}`}
+      onPointerEnter={() => setHover(true)}
+      onPointerLeave={() => setHover(false)}
       onPointerDown={(e) => {
         if (disabled) return;
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -153,6 +170,16 @@ export function Slider({ value, onChange, onCommit, colour = "#fff", disabled, l
           style={{ width: `${shown * 100}%`, background: colour, transition: drag !== null || jump ? "none" : `width ${glide}` }}
         />
       </div>
+      {tip && !disabled && (
+        <span
+          className={`island-slider-tip ${drag !== null || hover || flash ? "is-on" : ""}`}
+          // held in from the ends, so the bubble never pokes out of the island
+          style={{ left: `clamp(12px, ${shown * 100}%, calc(100% - 12px))`, transition: drag !== null || jump ? "opacity 160ms ease, translate 160ms ease" : undefined }}
+          aria-hidden
+        >
+          {tip(shown)}
+        </span>
+      )}
     </div>
   );
 }

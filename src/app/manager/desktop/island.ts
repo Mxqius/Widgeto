@@ -90,13 +90,37 @@ async function placeIsland(p: Placement) {
   await win.setPosition(new PhysicalPosition(Math.round(x), m.position.y));
 }
 
+/**
+ * Where the island's weather is for. "Automatic" borrows the Weather widget's
+ * city only when one was really picked there; a widget left alone would
+ * otherwise lend the island its sample city, and show somebody in Tehran the
+ * weather in Amsterdam.
+ */
+function islandWeather(
+  st: Settings,
+  weatherCfg: Record<string, unknown> | undefined,
+): Pick<IslandConfig, "weatherPlace" | "weatherAt" | "weatherHere"> {
+  const here = { weatherPlace: null, weatherAt: null, weatherHere: true };
+  const from = (c: { place?: string | null; lat: number | null; lon: number | null } | null) =>
+    c?.place?.trim()
+      ? {
+          weatherPlace: c.place.trim(),
+          weatherAt: c.lat != null && c.lon != null ? { lat: c.lat, lon: c.lon } : null,
+          weatherHere: false,
+        }
+      : null;
+  if (st.islandWeatherFrom === "here") return here;
+  if (st.islandWeatherFrom === "city") return from(st.islandWeatherCity) ?? here;
+  const picked = typeof weatherCfg?.place === "string" && weatherCfg.place.trim() !== "";
+  return (picked && from(configOf("weather", weatherCfg))) || here;
+}
+
 /** Everything the island page needs, from the manager's settings. */
 function islandConfig(
   st: Settings,
   weatherCfg: Record<string, unknown> | undefined,
   focusCfg: Record<string, unknown> | undefined,
 ): IslandConfig {
-  const weather = configOf("weather", weatherCfg);
   const pomo = configOf("pomodoro", focusCfg);
   return {
     language: resolveLang(st.language),
@@ -128,8 +152,8 @@ function islandConfig(
     glow: st.islandGlow,
     effect: st.islandEffect,
     lookWhen: st.islandLookWhen,
-    weatherPlace: weather.place?.trim() || null,
-    weatherAt: weather.lat != null && weather.lon != null ? { lat: weather.lat, lon: weather.lon } : null,
+    ...islandWeather(st, weatherCfg),
+    musicSwitch: st.islandMusicSwitch,
     focus: { focusMin: pomo.focusMin, shortMin: pomo.shortMin, longMin: pomo.longMin },
     capture: {
       shotFolder: st.shotFolder,

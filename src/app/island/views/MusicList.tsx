@@ -1,52 +1,44 @@
 import {
-  AudioLines, Blend, Check, ChevronDown, ChevronLeft, ChevronUp, FolderOpen, ListEnd, ListMusic, ListPlus, Loader2, Pause,
-  Pencil, Play, Plus, RefreshCw, Repeat, Repeat1, Search, Settings2, Shuffle, SkipBack, SkipForward, Sparkles, Trash2,
-  Volume1, Volume2, VolumeX, X,
+  AudioLines, Blend, Check, ChevronDown, ChevronLeft, ChevronUp, FolderOpen, ListEnd, ListMusic, ListPlus, Loader2,
+  Pencil, Play, Plus, RefreshCw, Search, Settings2, Shuffle, Sparkles, Trash2, X,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isTauri } from "@/shared/lib/env";
 import { AUDIO_EXTENSIONS, musicAddPaths, musicPlaylistDelete, musicPlaylistSave } from "@/shared/ipc/player";
 import { openManagerSettings } from "@/shared/ai/client";
-import { EFFECT_LIST, soundOf, type EffectId, type Sound } from "@/shared/player/effects";
-import { artUrl, byLine, MAX_CROSSFADE, shuffleGroup, type Playlist, type TrackInfo } from "@/shared/player/protocol";
+import { EFFECT_LIST } from "@/shared/player/effects";
+import { artUrl, byLine, shuffleGroup, type Playlist, type TrackInfo } from "@/shared/player/protocol";
 import { mixPlaylists } from "@/shared/player/shuffle";
 import { useMusicLibrary, type MusicLibrary } from "@/shared/player/usePlayer";
 import type { PlayerRemote } from "../data/useIslandPlayer";
 import { mmss } from "../lib/format";
-import { Art, Equalizer, Slider } from "./parts";
+import { Equalizer } from "./parts";
+import { fxName } from "./SoundPanel";
 import { digits, useT } from "../i18n";
 
-type View = "queue" | "songs" | "lists" | "sound";
-
-/** An effect's name, in the island's language. */
-function fxName(t: ReturnType<typeof useT>, id: EffectId) {
-  switch (id) {
-    case "off": return t("Original");
-    case "slowed": return t("Slowed + reverb");
-    case "spedUp": return t("Sped up");
-    case "bass": return t("Bass boost");
-    case "8d": return t("8D audio");
-    case "lofi": return t("Lo-fi");
-    case "custom": return t("Custom");
-  }
-}
+type View = "queue" | "songs" | "lists";
 
 /** Rows drawn at once; a search narrows a big library to what is wanted. */
 const MAX_ROWS = 250;
 
-export interface PlayerPanelProps {
+export interface MusicListProps {
   player: PlayerRemote;
-  now: number;
+  /** folded away, only its header shows */
+  open: boolean;
+  onOpen: (open: boolean) => void;
   /** typing in a field holds the island open, as it does for Ask */
   onFocusChange: (focused: boolean) => void;
+  /** the Sound button on the header's end: the player's sound in the card's place */
+  onSound: () => void;
 }
 
 /**
- * Widgeto's own music player. It plays in the manager window, so it carries
- * on when the island closes; this is its remote, with the queue, the library,
- * playlists (made by hand or mixed from others) and the sound.
+ * Your own music, under the Music tab's card: the queue, the library and
+ * playlists (made by hand or mixed from others). Widgeto's player plays in
+ * the manager window, so it carries on when the island closes; this is its
+ * remote. Folded away it is a single line.
  */
-export default function PlayerPanel({ player, now, onFocusChange }: PlayerPanelProps) {
+export default function MusicList({ player, open, onOpen, onFocusChange, onSound }: MusicListProps) {
   const t = useT();
   const lib = useMusicLibrary();
   const s = player.state;
@@ -58,126 +50,57 @@ export default function PlayerPanel({ player, now, onFocusChange }: PlayerPanelP
     { id: "songs", label: t("Songs") },
     { id: "lists", label: t("Playlists") },
   ];
-
   return (
-    <div className="flex h-full flex-col gap-2">
-      <NowPlaying player={player} now={now} />
-
-      <div className="flex items-center gap-1.5">
-        <div className="island-seg" role="tablist">
-          {VIEWS.map((v) => (
-            <button key={v.id} role="tab" aria-selected={view === v.id} className={view === v.id ? "is-on" : ""} onClick={() => setView(v.id)}>
-              {v.label}
-            </button>
-          ))}
-        </div>
+    <div className={`flex flex-col gap-2 ${open ? "min-h-0 flex-1" : "shrink-0"}`}>
+      <div className="flex h-6 shrink-0 items-center gap-1.5">
         <button
-          className={`island-chip island-chip-sm ms-auto flex items-center gap-1 ${view === "sound" ? "is-on" : ""}`}
+          className="island-music-act"
+          title={open ? t("Fold your music away") : t("Show your music")}
+          aria-expanded={open}
+          onClick={() => onOpen(!open)}
+        >
+          {open ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+        </button>
+        {open ? (
+          <div className="island-seg" role="tablist">
+            {VIEWS.map((v) => (
+              <button key={v.id} role="tab" aria-selected={view === v.id} className={view === v.id ? "is-on" : ""} onClick={() => setView(v.id)}>
+                {v.label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <button
+            className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-white/55 transition-colors hover:text-white"
+            onClick={() => onOpen(true)}
+          >
+            <ListMusic size={12} className="shrink-0" />
+            <span className="truncate">
+              {t("Your music")}
+              {s.queue.length > 0 && (
+                <span className="text-white/35"> · {t("{n} in the queue", { n: digits(s.queue.length) })}</span>
+              )}
+            </span>
+          </button>
+        )}
+        <button
+          className={`island-chip island-chip-sm ms-auto flex shrink-0 items-center gap-1 ${effect !== "off" ? "is-on" : ""}`}
           title={t("Sound and crossfade")}
-          onClick={() => setView(view === "sound" ? "queue" : "sound")}
+          onClick={onSound}
         >
           <Sparkles size={11} />
           {effect === "off" ? t("Sound") : fxName(t, effect)}
         </button>
       </div>
 
-      <div className="island-music-body min-h-0 flex-1">
-        {view === "queue" && <QueueView player={player} lib={lib} onFocusChange={onFocusChange} />}
-        {view === "songs" && <SongsView player={player} lib={lib} onFocusChange={onFocusChange} />}
-        {view === "lists" && <ListsView player={player} lib={lib} onFocusChange={onFocusChange} />}
-        {view === "sound" && <SoundView player={player} />}
-      </div>
+      {open && (
+        <div className="island-music-body min-h-0 flex-1">
+          {view === "queue" && <QueueView player={player} lib={lib} onFocusChange={onFocusChange} />}
+          {view === "songs" && <SongsView player={player} lib={lib} onFocusChange={onFocusChange} />}
+          {view === "lists" && <ListsView player={player} lib={lib} onFocusChange={onFocusChange} />}
+        </div>
+      )}
     </div>
-  );
-}
-
-/* ------------------------------------------------------------ now playing */
-
-function NowPlaying({ player, now }: { player: PlayerRemote; now: number }) {
-  const t = useT();
-  const s = player.state;
-  const song = s.current;
-  const [scrub, setScrub] = useState<number | null>(null);
-  const dur = s.durationSec;
-  const pos = scrub !== null ? scrub * dur : player.positionAt(now);
-  const tint = player.tint ?? "#fff";
-  const send = player.send;
-  const VolIcon = s.volume === 0 ? VolumeX : s.volume < 0.5 ? Volume1 : Volume2;
-
-  return (
-    <>
-      <div className="flex items-center gap-3">
-        <Art src={player.art} size={40} radius={11} className="island-art-lg" />
-        <div className="min-w-0 flex-1">
-          <div dir="auto" className="truncate text-start text-[13.5px] font-bold tracking-tight text-white">
-            {song?.title ?? t("Your music")}
-          </div>
-          <div
-            dir="auto"
-            className="truncate text-start text-[11px] font-medium"
-            style={{ color: s.error ? "#fca5a5" : "rgba(255,255,255,0.5)" }}
-          >
-            {s.error ?? (song ? byLine(song) || t("Unknown artist") : t("Pick a song or a playlist below"))}
-          </div>
-        </div>
-        {s.playing && <Equalizer playing colour={player.tint ?? undefined} height={13} />}
-        <div dir="ltr" className="flex shrink-0 items-center gap-0.5">
-          <button
-            className={`island-icon-btn island-icon-sm island-toggle ${s.shuffle ? "is-on" : ""}`}
-            title={s.shuffle ? t("Shuffle on") : t("Shuffle off")}
-            onClick={() => send({ type: "shuffle" })}
-          >
-            <Shuffle size={13} />
-          </button>
-          <button className="island-icon-btn island-icon-sm" title={t("Previous")} disabled={!s.queue.length} onClick={() => send({ type: "prev" })}>
-            <SkipBack size={15} className="fill-current" />
-          </button>
-          <button
-            className="island-play island-play-sm"
-            title={s.playing ? t("Pause") : t("Play")}
-            disabled={!s.queue.length}
-            onClick={() => send({ type: "toggle" })}
-          >
-            {s.playing ? <Pause size={14} className="fill-current" /> : <Play size={14} className="ml-0.5 fill-current" />}
-          </button>
-          <button className="island-icon-btn island-icon-sm" title={t("Next")} disabled={!s.queue.length} onClick={() => send({ type: "next" })}>
-            <SkipForward size={15} className="fill-current" />
-          </button>
-          <button
-            className={`island-icon-btn island-icon-sm island-toggle ${s.repeat !== "off" ? "is-on" : ""}`}
-            title={s.repeat === "one" ? t("Repeat this track") : s.repeat === "all" ? t("Repeat all") : t("Repeat off")}
-            onClick={() => send({ type: "repeat" })}
-          >
-            {s.repeat === "one" ? <Repeat1 size={13} /> : <Repeat size={13} />}
-          </button>
-        </div>
-      </div>
-
-      <div dir="ltr" className="flex items-center gap-2.5 text-[10px] font-semibold tabular-nums text-white/40">
-        <span className={`w-8 ${scrub !== null ? "text-white/85" : ""}`}>{mmss(pos)}</span>
-        <div className="flex-1">
-          <Slider
-            label={t("Seek")}
-            value={dur > 0 ? pos / dur : 0}
-            colour={tint}
-            disabled={!song || dur <= 0}
-            glide="1s linear"
-            onChange={setScrub}
-            onCommit={(f) => {
-              setScrub(null);
-              send({ type: "seek", sec: f * dur });
-            }}
-          />
-        </div>
-        <span className="w-8 text-right">-{mmss(Math.max(0, dur - pos))}</span>
-        <div className="flex w-[78px] shrink-0 items-center gap-1.5" title={t("Player volume {n}%", { n: Math.round(s.volume * 100) })}>
-          <VolIcon size={12} className="shrink-0 text-white/55" />
-          <div className="flex-1">
-            <Slider label={t("Player volume")} value={s.volume} onChange={(v) => send({ type: "volume", volume: v })} />
-          </div>
-        </div>
-      </div>
-    </>
   );
 }
 
@@ -777,72 +700,3 @@ const swap = (list: number[], a: number, b: number) => {
   [out[a], out[b]] = [out[b], out[a]];
   return out;
 };
-
-/* ------------------------------------------------------------------ sound */
-
-const KNOBS = [
-  { key: "rate", label: "Speed", min: 0.5, max: 1.5, fmt: (v: number) => `${Math.round(v * 100)}%` },
-  { key: "reverb", label: "Reverb", min: 0, max: 1, fmt: (v: number) => `${Math.round(v * 100)}%` },
-  { key: "bass", label: "Bass", min: 0, max: 12, fmt: (v: number) => `+${Math.round(v)} dB` },
-  { key: "muffle", label: "Muffle", min: 0, max: 1, fmt: (v: number) => `${Math.round(v * 100)}%` },
-  { key: "pan", label: "8D", min: 0, max: 1, fmt: (v: number) => `${Math.round(v * 100)}%` },
-] as const satisfies readonly { key: keyof Sound; label: string; min: number; max: number; fmt: (v: number) => string }[];
-
-function SoundView({ player }: { player: PlayerRemote }) {
-  const t = useT();
-  const s = player.state;
-  const effect: EffectId = s.listEffect ?? s.effect;
-  const sound = soundOf(effect, s.custom);
-  const fade = s.listCrossfade ?? s.crossfade;
-  const pick = (id: EffectId) => player.send({ type: "effect", effect: id });
-  // moving a knob on a preset starts a custom sound from that preset
-  const knob = (key: keyof Sound, v: number) =>
-    player.send({ type: "effect", effect: "custom", custom: { ...(effect === "custom" ? s.custom : sound), [key]: v } });
-
-  return (
-    <div className="island-ask-scroll flex h-full gap-3 overflow-y-auto">
-      <div className="flex w-[184px] shrink-0 flex-wrap content-start gap-1">
-        {EFFECT_LIST.map((e) => (
-          <button
-            key={e.id}
-            className={`island-chip island-chip-sm ${effect === e.id ? "is-on" : ""}`}
-            title={fxName(t, e.id)}
-            onClick={() => pick(e.id)}
-          >
-            {fxName(t, e.id)}
-          </button>
-        ))}
-        {s.listEffect && <div className="w-full pt-0.5 text-[9.5px] font-semibold text-white/35">{t("Set by this playlist")}</div>}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <Knob
-          label={t("Crossfade")}
-          shown={fade === 0 ? t("Off") : t("{n}s", { n: digits(fade) })}
-          value={fade / MAX_CROSSFADE}
-          onChange={(f) => player.send({ type: "crossfade", seconds: Math.round(f * MAX_CROSSFADE * 2) / 2 })}
-        />
-        {KNOBS.map((k) => (
-          <Knob
-            key={k.key}
-            label={t(k.label)}
-            shown={digits(k.fmt(sound[k.key]))}
-            value={(sound[k.key] - k.min) / (k.max - k.min)}
-            onChange={(f) => knob(k.key, k.min + f * (k.max - k.min))}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Knob({ label, shown, value, onChange }: { label: string; shown: string; value: number; onChange: (v: number) => void }) {
-  return (
-    <div className="flex items-center gap-2 text-[10.5px] font-semibold">
-      <span className="w-16 shrink-0 truncate text-white/55">{label}</span>
-      <div className="flex-1">
-        <Slider label={label} value={value} onChange={onChange} />
-      </div>
-      <span className="w-12 shrink-0 text-end tabular-nums text-white/45">{shown}</span>
-    </div>
-  );
-}

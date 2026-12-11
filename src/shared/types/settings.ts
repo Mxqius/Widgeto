@@ -10,15 +10,35 @@ export type IslandStyle = "pill" | "notch";
 /** Which side of the screen the island hugs. */
 export type IslandAlign = "left" | "center" | "right";
 /** The island's open panels. */
-export type IslandTab = "media" | "player" | "radio" | "focus" | "capture" | "mixer" | "toggles" | "workbench" | "system" | "today" | "ask";
+export type IslandTab = "media" | "radio" | "focus" | "capture" | "mixer" | "toggles" | "workbench" | "system" | "today" | "ask";
 /** What the resting pill shows beside the clock; "auto" picks whatever is most useful. */
 export type IslandIdle = "auto" | "weather" | "battery" | "date" | "none";
 /** A light along the resting island's bottom edge, in the accent colour. */
 export type IslandGlow = "off" | "line" | "breathe" | "sweep" | "aurora";
 /** A little scene along the resting island's bottom. */
-export type IslandEffect = "none" | "snow" | "rain" | "ocean" | "embers" | "fireflies";
+/** `weather` follows the sky outside: rain, snow, or fireflies on a clear night. */
+export type IslandEffect = "none" | "snow" | "rain" | "ocean" | "embers" | "fireflies" | "weather";
 /** When the glow and the scene show: only at rest, during activities too, or always (open as well). */
 export type IslandLookWhen = "rest" | "activities" | "always";
+/**
+ * How the Music tab switches between another app's song (Now playing) and
+ * Widgeto's own player: clicking the Music tab again, the switch button on
+ * the card, or either.
+ */
+export type IslandMusicSwitch = "tab" | "button" | "both";
+/**
+ * Where the island's weather is for: the Weather widget's city when one was
+ * picked and else roughly where you are, always roughly where you are, or a
+ * city of its own.
+ */
+export type IslandWeatherFrom = "auto" | "here" | "city";
+/** A city picked from the search, by its coordinates. */
+export interface PickedCity {
+  place: string;
+  country: string | null;
+  lat: number | null;
+  lon: number | null;
+}
 
 /** How screenshots and recordings are made. */
 export interface CaptureOptions {
@@ -122,6 +142,12 @@ export interface Settings extends CaptureOptions {
   islandWheelVolume: boolean;
   /** look up lyrics for what is playing and show them in the island */
   islandLyrics: boolean;
+  /** how the Music tab switches between Now playing and your own player */
+  islandMusicSwitch: IslandMusicSwitch;
+  /** where the island's weather is for */
+  islandWeatherFrom: IslandWeatherFrom;
+  /** the island's own city, used while `islandWeatherFrom` is "city" */
+  islandWeatherCity: PickedCity | null;
   /** folders the music player looks through for songs; empty is Windows' Music folder */
   musicFolders: string[];
   /** the tab it opens on; "auto" follows what is going on */

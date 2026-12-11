@@ -13,44 +13,55 @@ export const ASK_DEFAULT: Size = { w: 468, h: 264 };
 export const ASK_MIN: Size = { w: 400, h: 200 };
 
 /** Remembered across restarts, like the tuck: a size you dragged to is a preference. */
-const KEY = "widgeto.island.askSize";
+const ASK_KEY = "widgeto.island.askSize";
 
-const read = (): Size => {
+const read = (key: string, def: Size): Size => {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Size> | null;
+    const v = JSON.parse(localStorage.getItem(key) ?? "null") as Partial<Size> | null;
     if (v && typeof v.w === "number" && typeof v.h === "number") return { w: v.w, h: v.h };
   } catch {
     /* unreadable: start from the default */
   }
-  return ASK_DEFAULT;
+  return def;
 };
 
-/** The chat's size: `set` while dragging, `save` when the drag ends. */
-export function useAskSize() {
-  const [size, set] = useState<Size>(read);
-  const save = useCallback((s: Size) => {
-    set(s);
-    try {
-      localStorage.setItem(KEY, JSON.stringify(s));
-    } catch {
-      /* storage unavailable: it just won't be remembered */
-    }
-  }, []);
+/** A size kept under `key`: `set` while dragging, `save` when the drag ends. */
+export function useStoredSize(key: string, def: Size) {
+  const [size, set] = useState<Size>(() => read(key, def));
+  const save = useCallback(
+    (s: Size) => {
+      set(s);
+      try {
+        localStorage.setItem(key, JSON.stringify(s));
+      } catch {
+        /* storage unavailable: it just won't be remembered */
+      }
+    },
+    [key],
+  );
   return { size, set, save };
 }
 
-type Edge = "s" | "e" | "w" | "se" | "sw";
+/** The Ask chat's size. */
+export const useAskSize = () => useStoredSize(ASK_KEY, ASK_DEFAULT);
+
+export type Edge = "s" | "e" | "w" | "se" | "sw";
 
 /**
- * Grab the bottom edge, a side or a bottom corner of the open Ask chat and
- * drag. The island stays anchored where it lives: centred, it grows both ways
+ * Grab the bottom edge, a side or a bottom corner of the open Ask chat (or
+ * just the bottom edge of the music list) and drag. The island stays anchored where it lives: centred, it grows both ways
  * at once, so a side moves twice as far as the pointer would otherwise take it
  * and the edge stays under the pointer. Double-click the bottom edge to put
  * the size back.
  */
-export function ResizeHandles({ size, max, align, scale, onSize, onDone, onActive }: {
+export function ResizeHandles({ size, min = ASK_MIN, max, reset = ASK_DEFAULT, only, align, scale, onSize, onDone, onActive }: {
   size: Size;
+  min?: Size;
   max: Size;
+  /** what a double-click on the bottom edge puts it back to */
+  reset?: Size;
+  /** the edges that can be dragged, of those the alignment allows */
+  only?: Edge[];
   align: IslandAlign;
   /** the island's zoom; pointer travel is in screen pixels, sizes in island units */
   scale: number;
@@ -60,13 +71,14 @@ export function ResizeHandles({ size, max, align, scale, onSize, onDone, onActiv
 }) {
   const drag = useRef<{ x: number; y: number; from: Size; edge: Edge; last: Size } | null>(null);
   // a side hugging the screen edge stays put; only the free side moves
-  const edges: Edge[] =
+  const free: Edge[] =
     align === "left" ? ["s", "e", "se"] : align === "right" ? ["s", "w", "sw"] : ["s", "e", "w", "se", "sw"];
+  const edges = only ? free.filter((e) => only.includes(e)) : free;
   const k = align === "center" ? 2 : 1;
 
   const fit = (s: Size): Size => ({
-    w: Math.round(Math.min(max.w, Math.max(ASK_MIN.w, s.w))),
-    h: Math.round(Math.min(max.h, Math.max(ASK_MIN.h, s.h))),
+    w: Math.round(Math.min(max.w, Math.max(min.w, s.w))),
+    h: Math.round(Math.min(max.h, Math.max(min.h, s.h))),
   });
 
   const down = (edge: Edge) => (e: PointerEvent<HTMLSpanElement>) => {
@@ -109,7 +121,7 @@ export function ResizeHandles({ size, max, align, scale, onSize, onDone, onActiv
           onPointerUp={up}
           onPointerCancel={up}
           onClick={(e) => e.stopPropagation()}
-          onDoubleClick={edge === "s" ? () => onDone(fit(ASK_DEFAULT)) : undefined}
+          onDoubleClick={edge === "s" ? () => onDone(fit(reset)) : undefined}
           title={edge === "s" ? t("Drag to resize · double-click to reset") : undefined}
           aria-hidden
         />

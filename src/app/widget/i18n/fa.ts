@@ -108,4 +108,8 @@ export default {
   "Repeat all": "تکرار همه",
   "Repeat off": "بدون تکرار",
   "Due": "موعد",
+  "No weather for": "آب‌وهوایی نیامد برای",
+  "check the city or your connection": "شهر یا اتصال را بررسی کنید",
+  "high": "بیشینه",
+  "low": "کمینه",
 } as const;

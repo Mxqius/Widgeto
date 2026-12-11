@@ -81,9 +81,26 @@ export const SAMPLE_WEATHER: Weather = {
   feelsC: 16,
   humidity: 32,
   windKph: 9,
-  condition: "Mostly clear",
-  icon: "sun",
-  forecast: [],
+  condition: "mainly clear",
+  icon: "part",
+  isDay: true,
+  // a day that turns to evening an hour from whenever the sample is shown
+  sunrise: Date.now() - 9 * 3_600_000,
+  sunset: Date.now() + 3_600_000,
+  // today and the four days after it, whenever the sample is shown
+  forecast: (
+    [
+      ["part", "partly cloudy", 5, 18, 8],
+      ["rain", "rain", 70, 14, 7],
+      ["cloud", "overcast", 20, 13, 6],
+      ["snow", "snow", 60, 4, -2],
+      ["sun", "clear", 0, 16, 5],
+    ] as const
+  ).map(([icon, condition, rainPct, hiC, loC], i) => {
+    const d = new Date(Date.now() + i * 86_400_000);
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return { day: d.toLocaleDateString("en", { weekday: "short" }), date, icon, condition, rainPct, hiC, loC };
+  }),
 };
 
 /** A cover for the sample track: a purple dusk, drawn rather than shipped. */

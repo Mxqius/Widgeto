@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BatteryMedium, CalendarDays, Camera, CloudSun, Gauge, ListMusic, Music, Pause, Radio, SkipBack, SkipForward, SlidersVertical, Sparkles, Timer, ToggleRight, Wrench } from "lucide-react";
+import { BatteryMedium, CalendarDays, Camera, CloudSun, Gauge, LayoutGrid, Music, Pause, Radio, SkipBack, SkipForward, SlidersVertical, Sparkles, Timer, ToggleRight, Wrench } from "lucide-react";
 import { useApp } from "@/app/manager/store";
 import { digits, useT } from "@/app/manager/i18n";
 import { fmtDate } from "@/shared/i18n/format";
@@ -15,7 +15,6 @@ const OPEN = { w: 400, h: 120, r: 32 };
 
 export const ISLAND_TAB_ICON = {
   media: Music,
-  player: ListMusic,
   radio: Radio,
   focus: Timer,
   capture: Camera,
@@ -151,10 +150,14 @@ export function IslandPreview() {
 
 function OpenFace({ tabs, tab }: { tabs: IslandTab[]; tab: IslandTab | undefined }) {
   const TabIcon = ISLAND_TAB_ICON[tab ?? "media"];
+  // like the island: past seven tabs, the first five, the one open and a button for the rest
+  const many = tabs.length > 7;
+  const kept = many ? tabs.slice(0, 5) : tabs;
+  const strip = many && tab && tabs.includes(tab) && !kept.includes(tab) ? [...kept, tab] : kept;
   return (
     <span className="page-in flex h-full flex-col px-4 pt-3 pb-4 text-white">
       <span className="flex items-center gap-0.5">
-        {tabs.map((id) => {
+        {strip.map((id) => {
           const I = ISLAND_TAB_ICON[id];
           return (
             <span
@@ -165,6 +168,11 @@ function OpenFace({ tabs, tab }: { tabs: IslandTab[]; tab: IslandTab | undefined
             </span>
           );
         })}
+        {many && (
+          <span className="grid h-6 w-8 place-items-center rounded-full opacity-45">
+            <LayoutGrid size={13} />
+          </span>
+        )}
       </span>
       <span className="mt-auto flex items-center gap-3">
         <span className="grid size-13 place-items-center rounded-xl bg-white/12">

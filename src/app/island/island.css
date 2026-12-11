@@ -500,6 +500,38 @@ body { user-select: none; cursor: default; }
 .island-slider.is-drag .island-slider-track { height: 7px; }
 .island-slider-fill { height: 100%; border-radius: 999px; }
 .island-slider.is-off { cursor: default; opacity: 0.4; }
+/* the value, in a little bubble over the end of the fill */
+.island-slider-tip {
+  position: absolute;
+  bottom: calc(100% + 1px);
+  translate: -50% 4px;
+  min-width: 30px;
+  padding: 2px 6px;
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #000;
+  background: #fff;
+  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease, translate 160ms ease, left 180ms ease-out;
+}
+.island-slider-tip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -3px;
+  border: 3px solid transparent;
+  border-top-color: #fff;
+}
+.island-slider-tip.is-on { opacity: 1; translate: -50% 0; }
+[data-reduce] .island-slider-tip { transition: opacity 120ms ease; }
 .island-slider.is-off .island-slider-track { height: 4px; }
 
 /* ------------------------------------------------ toggles and disabled -- */
@@ -1052,8 +1084,84 @@ body { user-select: none; cursor: default; }
 /* --------------------------------------------------------- the workbench -- */
 
 /* a long tab strip (ten tabs) sits a little closer together */
-.is-tight .island-tab,
-.is-tight .island-tab-thumb { width: 28px; }
+/* the tab you are on, brought out of the folded-away ones: a thin rule sets it apart */
+.island-tab.is-spill::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -3px;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.16);
+}
+/* with every tab laid out, the thumb sits under the button that did it */
+.island-tab-thumb.is-away { background: rgba(255, 255, 255, 0.1); }
+
+/* every tab with its name, in place of the panel */
+.island-tab-menu {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* the note about pinning, then rows of tiles */
+  grid-template-rows: 16px;
+  grid-auto-rows: 54px;
+  align-content: start;
+  gap: 6px;
+}
+/* "Pin the tabs you use most…", across the top of the grid */
+.island-tab-menu-note {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 16px;
+  padding: 0 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.4);
+}
+/* each tile's pin, in its corner: faint until the tile is hovered, lit while pinned */
+.island-tab-pin {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.3);
+  opacity: 0;
+  transition: opacity 160ms ease, color 160ms ease, background 160ms ease;
+}
+.island-tab-cell:hover > .island-tab-pin,
+.island-tab-pin:focus-visible,
+.island-tab-pin.is-on { opacity: 1; }
+.island-tab-pin:hover { color: #fff; background: rgba(255, 255, 255, 0.12); }
+.island-tab-pin.is-on { color: var(--accent); }
+.island-tab-pin:disabled { pointer-events: none; }
+.island-tab-cell:hover > .island-tab-pin:disabled:not(.is-on) { opacity: 0.25; }
+.island-tab-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 6px;
+  border-radius: 16px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.05);
+  transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+.island-tab-tile > span { max-width: 100%; }
+.island-tab-tile:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+.island-tab-tile:active { transform: scale(0.95); }
+.island-tab-tile.is-on { color: #fff; background: rgba(255, 255, 255, 0.16); }
+.island-tab-tile .island-tab-badge { top: 5px; inset-inline-end: 8px; }
+[data-reduce] .island-tab-tile { transition: none; }
 
 .island-tab-badge {
   position: absolute;
@@ -1753,3 +1861,390 @@ body { user-select: none; cursor: default; }
 [data-reduce] .island-music-row,
 [data-reduce] .island-music-acts,
 [data-reduce] .island-music-act { transition: none; }
+
+/* ----------------------------------------------------------------- sound -- */
+
+/* the own player's sound, in the card's place: presets on one side, the knobs on the other */
+.island-sound { animation: island-panel 360ms cubic-bezier(0.2, 0.9, 0.25, 1) backwards; }
+.island-sound-presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: 5px;
+  width: 276px;
+  flex: none;
+}
+/* the last one (Custom) spans the row, so seven sit in a tidy block */
+.island-sound-preset:last-child { grid-column: span 2; }
+.island-sound-preset {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 5px 8px 5px 5px;
+  border-radius: 13px;
+  color: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px transparent;
+  transition: background 180ms ease, box-shadow 180ms ease, transform 160ms cubic-bezier(0.3, 1.4, 0.4, 1);
+}
+.island-sound-preset:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
+.island-sound-preset:active { transform: scale(0.96); }
+.island-sound-preset.is-on {
+  color: #fff;
+  background: color-mix(in srgb, var(--tint) 20%, rgba(255, 255, 255, 0.03));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 55%, transparent);
+}
+.island-sound-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.08);
+  transition: background 180ms ease, color 180ms ease;
+}
+.island-sound-preset.is-on .island-sound-icon { color: #000; background: var(--tint); }
+.island-sound-knobs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 11px 9px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.island-sound-fades { flex: 1; justify-content: space-between; }
+.island-sound-fades > button { flex: 1; padding: 3px 0; }
+.island-sound-fades > button.is-on { color: #000; background: var(--tint); }
+[data-reduce] .island-sound,
+[data-reduce] .island-sound-preset { animation: none; transition: none; }
+
+/* --------------------------------------------------- the Music tab's hint -- */
+
+/* "click again for sound": a small callout hanging under the Music tab */
+.island-tab-hint {
+  position: absolute;
+  top: calc(100% + 7px);
+  inset-inline-start: -6px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 9px;
+  border-radius: 10px;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #000;
+  background: #fff;
+  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.7);
+  animation: island-hint-in 420ms cubic-bezier(0.3, 1.4, 0.4, 1) backwards;
+}
+.island-tab-hint::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  inset-inline-start: 18px;
+  border: 5px solid transparent;
+  border-bottom-color: #fff;
+}
+.island-tab-hint > button {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  color: rgba(0, 0, 0, 0.5);
+}
+.island-tab-hint > button:hover { color: #000; background: rgba(0, 0, 0, 0.08); }
+@keyframes island-hint-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.92); }
+}
+/* the Music tab, open: a dot in its corner says a second click does something */
+.island-tab.has-more::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  inset-inline-end: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.island-tab.has-more.is-on::after { opacity: 0.55; }
+.island-tab.has-more.is-on:hover::after { opacity: 1; }
+[data-reduce] .island-tab-hint { animation: none; }
+
+/* ------------------------------------------------------------- today -- */
+
+/* The sky, as part of the island: edge to edge, rising out of the island's
+   black under the tabs and, with something under it, sinking back into it.
+   Its colour follows the hour where the weather is (blue by day, amber at
+   sunrise and in the evening, black at night) and greys over under cloud. */
+.island-sky {
+  --top: #2b7bd4;
+  --bottom: #7ab9ef;
+  --orb: #fde68a;
+  --band: rgba(255, 255, 255, 0.34);
+  --line: rgba(255, 255, 255, 0.85);
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  color: #fff;
+}
+.island-sky[data-sky="dawn"] { --top: #5a5a9c; --bottom: #ec9563; --orb: #ffd29a; }
+.island-sky[data-sky="dusk"] { --top: #574f7e; --bottom: #ee8645; --orb: #ffc07a; }
+.island-sky[data-sky="night"] {
+  --top: #12141c;
+  --bottom: #05060a;
+  --orb: #e4e8ff;
+  --band: rgba(255, 255, 255, 0.12);
+  --line: rgba(255, 255, 255, 0.4);
+}
+/* under cloud, rain or snow every hour greys over */
+.island-sky:is([data-wx="cloud"], [data-wx="fog"], [data-wx="rain"], [data-wx="snow"]) { --top: #556981; --bottom: #9aabbe; --orb: #fff5d6; }
+.island-sky[data-wx="storm"] { --top: #2f3746; --bottom: #6a7484; --orb: #fff5d6; }
+.island-sky:is([data-sky="dawn"], [data-sky="dusk"]):is([data-wx="cloud"], [data-wx="fog"], [data-wx="rain"], [data-wx="snow"], [data-wx="storm"]) {
+  --top: #4c465e;
+  --bottom: #9a6c60;
+}
+.island-sky[data-sky="night"]:is([data-wx="cloud"], [data-wx="fog"], [data-wx="rain"], [data-wx="snow"], [data-wx="storm"]) {
+  --top: #191b22;
+  --bottom: #07080b;
+}
+
+/* The sky's colour and art, faded in from the island's black at the top. At
+   the bottom it either sinks back into the black (more follows) or runs to the
+   island's own rounded edge, darkening a touch so the details stay legible. */
+.island-sky-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, 0.26)),
+    linear-gradient(180deg, var(--top), var(--bottom));
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 52px, #000 calc(100% - 34px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 52px, #000 calc(100% - 34px), transparent 100%);
+  animation: island-sky-in 520ms ease-out backwards;
+}
+.island-sky[data-last] .island-sky-bg {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 52px);
+  mask-image: linear-gradient(180deg, transparent 0, #000 52px);
+}
+@keyframes island-sky-in { from { opacity: 0; } }
+.island-sky-bg > svg { position: absolute; inset: 0; }
+.island-sky-band { fill: none; stroke: var(--band); stroke-width: 13; stroke-linecap: round; stroke-dasharray: 1; filter: blur(5px); animation: island-sky-draw 1100ms cubic-bezier(0.3, 0.7, 0.3, 1) backwards; }
+.island-sky-line { fill: none; stroke: var(--line); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 1; animation: island-sky-draw 1100ms cubic-bezier(0.3, 0.7, 0.3, 1) 60ms backwards; }
+@keyframes island-sky-draw { from { stroke-dashoffset: 1; } }
+.island-sky-sun { fill: #fffbea; filter: drop-shadow(0 0 5px var(--orb)) drop-shadow(0 0 14px var(--orb)); }
+.island-sky-moon { fill: #f4f6ff; filter: drop-shadow(0 0 6px rgba(228, 232, 255, 0.85)); }
+.island-sky-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 500ms cubic-bezier(0.3, 1.4, 0.4, 1), opacity 500ms ease;
+  animation: island-sky-breathe 4.5s ease-in-out infinite alternate;
+}
+@keyframes island-sky-breathe { to { opacity: 0.72; } }
+/* reach for the sun and it warms */
+.island-sky:hover .island-sky-glow { transform: scale(1.22); }
+.island-sky-body { animation: island-sky-pop 700ms cubic-bezier(0.3, 1.5, 0.4, 1) 250ms backwards; transform-box: fill-box; transform-origin: center; }
+@keyframes island-sky-pop { from { opacity: 0; transform: scale(0.4); } }
+/* clouds hide the sun's glow */
+.island-sky:is([data-wx="cloud"], [data-wx="fog"], [data-wx="rain"], [data-wx="snow"], [data-wx="storm"]) .island-sky-glow { opacity: 0.35; animation: none; }
+
+.island-sky-text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.22);
+}
+/* each line rises into place a beat after the one above it */
+.island-sky-rise { animation: island-sky-rise 520ms cubic-bezier(0.2, 0.9, 0.25, 1) var(--d, 0ms) backwards; }
+@keyframes island-sky-rise { from { opacity: 0; transform: translateY(6px); } }
+/* the day's details, along the bottom middle: plain words, a dot between */
+.island-sky-facts {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  gap: 9px;
+  max-width: 78%;
+  margin-top: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.island-sky-facts > span { display: inline-flex; align-items: center; gap: 3px; opacity: 0.9; }
+.island-sky-facts > span + span::before {
+  content: "";
+  width: 3px;
+  height: 3px;
+  margin-inline-end: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.45;
+}
+/* "Next days": a chip that sits on the sky as one with it */
+.island-sky-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px 3px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.12);
+  transition: background 200ms ease, color 200ms ease, transform 160ms ease;
+}
+.island-sky-more:hover { color: #fff; background: rgba(255, 255, 255, 0.2); }
+.island-sky-more:active { transform: scale(0.95); }
+.island-sky-more > svg { transition: transform 320ms cubic-bezier(0.3, 1.4, 0.4, 1); }
+.island-sky-more.is-on > svg { transform: rotate(180deg); }
+
+/* the weather's moving parts, laid over the sky */
+.island-sky-fx { position: absolute; inset: 0; pointer-events: none; }
+.island-sky-fx > i { position: absolute; display: none; }
+/* soft clouds drifting across under a cloudy or partly cloudy sky */
+.island-sky:is([data-wx="part"], [data-wx="cloud"], [data-wx="fog"], [data-wx="rain"], [data-wx="snow"], [data-wx="storm"]) .island-sky-fx::before,
+.island-sky:is([data-wx="part"], [data-wx="cloud"], [data-wx="fog"], [data-wx="rain"], [data-wx="snow"], [data-wx="storm"]) .island-sky-fx::after {
+  content: "";
+  position: absolute;
+  width: 200px;
+  height: 46px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.26);
+  filter: blur(16px);
+  animation: island-sky-cloud 26s ease-in-out infinite alternate;
+}
+.island-sky-fx::before { top: 64px; left: 48%; }
+.island-sky-fx::after { top: 104px; left: 4%; width: 160px; animation-duration: 34s !important; animation-direction: alternate-reverse !important; }
+.island-sky[data-sky="night"] .island-sky-fx::before,
+.island-sky[data-sky="night"] .island-sky-fx::after { background: rgba(255, 255, 255, 0.06); }
+.island-sky[data-wx="part"] .island-sky-fx::after { display: none; }
+@keyframes island-sky-cloud { to { translate: 64px 0; } }
+/* rain: thin streaks falling at a slant */
+.island-sky:is([data-wx="rain"], [data-wx="storm"]) .island-sky-fx > i {
+  display: block;
+  top: 20px;
+  left: calc(var(--i) * 8.3% + 2%);
+  width: 1.2px;
+  height: 14px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.7));
+  rotate: 14deg;
+  animation: island-sky-rain calc(0.7s + var(--i) * 0.04s) linear calc(var(--i) * -0.29s) infinite;
+}
+@keyframes island-sky-rain { to { transform: translate(-44px, 200px); } }
+/* snow: flakes drifting down */
+.island-sky[data-wx="snow"] .island-sky-fx > i {
+  display: block;
+  top: 24px;
+  left: calc(var(--i) * 8.3% + 3%);
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: #fff;
+  opacity: 0.85;
+  animation: island-sky-snow calc(4s + var(--i) * 0.3s) linear calc(var(--i) * -0.83s) infinite;
+}
+@keyframes island-sky-snow {
+  50% { transform: translate(10px, 90px); }
+  to { transform: translate(-4px, 190px); }
+}
+/* stars on a clear night */
+.island-sky[data-sky="night"]:is([data-wx="sun"], [data-wx="part"]) .island-sky-fx > i {
+  display: block;
+  top: calc(28% + mod(var(--i) * 37, 46) * 1%);
+  left: calc(mod(var(--i) * 53 + 7, 96) * 1%);
+  width: 2px;
+  height: 2px;
+  border-radius: 999px;
+  background: #fff;
+  animation: island-sky-twinkle calc(2s + var(--i) * 0.27s) ease-in-out calc(var(--i) * -0.6s) infinite alternate;
+}
+@keyframes island-sky-twinkle { from { opacity: 0.1; } to { opacity: 0.85; } }
+/* a storm flickers now and then */
+.island-sky[data-wx="storm"]:not([data-calm]) .island-sky-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.55);
+  opacity: 0;
+  animation: island-sky-flash 7s linear 1.5s infinite;
+}
+@keyframes island-sky-flash {
+  0%, 92%, 96%, 100% { opacity: 0; }
+  93% { opacity: 0.6; }
+  95% { opacity: 0.25; }
+}
+.island-sky[data-calm] *,
+.island-sky[data-calm] .island-sky-fx::before,
+.island-sky[data-calm] .island-sky-fx::after,
+[data-reduce] .island-sky *,
+[data-reduce] .island-sky-fx::before,
+[data-reduce] .island-sky-fx::after { animation: none !important; }
+
+/* a day ahead, opened under the sky */
+.island-fc-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 6px 6px;
+  border-radius: 16px;
+  animation: island-sky-rise 420ms cubic-bezier(0.2, 0.9, 0.25, 1) var(--d, 0ms) backwards;
+  transition: background 180ms ease;
+}
+/* a hairline between the days, fading at its ends, instead of a box round each */
+.island-fc-day + .island-fc-day::before {
+  content: "";
+  position: absolute;
+  inset-block: 14px;
+  inset-inline-start: 0;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+}
+.island-fc-day:hover { background: rgba(255, 255, 255, 0.05); }
+.island-fc-day > svg { transition: transform 260ms cubic-bezier(0.3, 1.5, 0.4, 1); }
+.island-fc-day:hover > svg { transform: scale(1.15) translateY(-1px); }
+[data-reduce] .island-fc-day,
+[data-reduce] .island-today-rem { animation: none; transition: none; }
+/* one reminder: its time in a quiet pill, then what it is */
+.island-today-rem {
+  animation: island-sky-rise 420ms cubic-bezier(0.2, 0.9, 0.25, 1) var(--d, 0ms) backwards;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline: -6px;
+  padding-inline: 6px 2px;
+  border-radius: 9px;
+  transition: background 160ms ease;
+}
+.island-today-rem:hover { background: rgba(255, 255, 255, 0.06); }
+.island-today-rem-time {
+  flex: none;
+  min-width: 44px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.12);
+}

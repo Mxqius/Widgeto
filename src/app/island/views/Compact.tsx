@@ -24,12 +24,14 @@ import { digits, useT } from "../i18n";
  * Nothing going on: the time, and one quiet fact on the right — the one the
  * user picked, or on "auto" whichever matters most right now.
  */
-export function IdleCompact({ now, h24, show, battery, weather, temp }: {
+export function IdleCompact({ now, h24, show, battery, weather, night, temp }: {
   now: Date;
   h24: boolean;
   show: IslandIdle;
   battery: BatteryStats | undefined;
   weather: Weather | undefined;
+  /** after dark where the weather is: the moon in place of the sun */
+  night?: boolean;
   temp: (c: number) => string;
 }) {
   const pct = battery?.present ? Math.round(battery.percent) : null;
@@ -61,7 +63,7 @@ export function IdleCompact({ now, h24, show, battery, weather, temp }: {
   } else if ((auto || show === "weather") && weather) {
     right = (
       <span className="flex items-center gap-1 text-[12px] font-semibold tabular-nums text-white/80">
-        <WeatherGlyph icon={weather.icon} size={13} />
+        <WeatherGlyph icon={weather.icon} night={night} size={13} />
         {temp(weather.tempC)}
       </span>
     );
@@ -92,12 +94,12 @@ export function MediaCompact({ track }: { track: Track }) {
 }
 
 /** The line being sung, between the cover and the bars. */
-export function LyricCompact({ track, line }: { track: Track; line: SungLine }) {
+export function LyricCompact({ art, tint, playing, line }: { art: string | null; tint: string | null; playing: boolean; line: SungLine }) {
   return (
     <div dir="ltr" className="flex h-full items-center gap-2.5 pl-1.5 pr-3.5">
-      <Art src={track.art} size={24} radius={8} />
+      <Art src={art} size={24} radius={8} />
       <LyricTicker line={line} />
-      <Equalizer playing={!!track.media?.playing} colour={track.tint ?? undefined} />
+      <Equalizer playing={playing} colour={tint ?? undefined} />
     </div>
   );
 }

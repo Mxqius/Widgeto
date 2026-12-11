@@ -19,8 +19,23 @@ export interface Weather {
   humidity: number;
   windKph: number;
   condition: string;
-  icon: "sun" | "part" | "cloud" | "rain" | "snow" | "storm";
-  forecast: { day: string; icon: Weather["icon"]; hiC: number; loC: number }[];
+  icon: "sun" | "part" | "cloud" | "fog" | "rain" | "snow" | "storm";
+  /** daylight where the place is; older cached answers may not say */
+  isDay?: boolean;
+  /** today's sunrise and sunset there, Unix ms; null near the poles */
+  sunrise?: number | null;
+  sunset?: number | null;
+  forecast: {
+    day: string;
+    /** YYYY-MM-DD in the place's calendar */
+    date?: string;
+    icon: Weather["icon"];
+    condition?: string;
+    /** the day's highest chance of rain or snow, 0–100 */
+    rainPct?: number | null;
+    hiC: number;
+    loC: number;
+  }[];
 }
 
 export interface Asset {

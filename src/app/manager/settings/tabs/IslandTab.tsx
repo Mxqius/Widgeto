@@ -13,16 +13,19 @@ import {
 } from "@/app/manager/ui";
 import { PageIcon } from "@/app/manager/settings/PageIcon";
 import { useApp, DEFAULT_SETTINGS } from "@/app/manager/store";
-import type { IslandAlign, IslandEffect, IslandGlow, IslandIdle, IslandLookWhen, IslandStyle, IslandTab as Tab, Settings } from "@/shared/types/settings";
+import type {
+  IslandAlign, IslandEffect, IslandGlow, IslandIdle, IslandLookWhen, IslandMusicSwitch, IslandStyle, IslandTab as Tab, IslandWeatherFrom,
+  Settings,
+} from "@/shared/types/settings";
 import { ISLAND_TAB_ICON, IdleFace, IslandPreview } from "@/app/manager/preview/IslandPreview";
 import { IslandThumb } from "@/app/manager/preview/IslandThumb";
 import { digits, useT } from "@/app/manager/i18n";
 import { NoticeSenders } from "./NoticeSenders";
 import { MusicPlayerSettings } from "./MusicPlayerSettings";
+import { CityPicker } from "../controls/CityPicker";
 
 const TABS = [
   { id: "media", label: "Music" },
-  { id: "player", label: "Player" },
   { id: "radio", label: "Radio" },
   { id: "focus", label: "Focus" },
   { id: "capture", label: "Capture" },
@@ -57,6 +60,7 @@ const EFFECT = [
   { value: "ocean", label: "Ocean" },
   { value: "embers", label: "Embers" },
   { value: "fireflies", label: "Fireflies" },
+  { value: "weather", label: "Live weather" },
 ] as const satisfies readonly { value: IslandEffect; label: string }[];
 
 /** Every island setting, so "Reset island" can put just these back. */
@@ -64,7 +68,7 @@ const ISLAND_KEYS = [
   "islandStyle", "islandMonitor", "islandAlign", "islandOffsetX", "islandTop", "islandScale",
   "islandRoundness", "islandOpacity", "islandEarSize", "islandOpenOn", "islandOpenDelay",
   "islandWheelVolume", "islandLyrics", "islandDefaultTab", "islandHiddenTabs", "islandIdle",
-  "islandGlow", "islandEffect", "islandLookWhen", "islandBlur",
+  "islandGlow", "islandEffect", "islandLookWhen", "islandBlur", "islandMusicSwitch", "islandWeatherFrom",
 ] as const satisfies readonly (keyof Settings)[];
 
 /** The picker's value for "whichever display is the main one". */
@@ -263,7 +267,11 @@ export function IslandTab() {
         <SettingRow
           stack
           title={t("Scene")}
-          hint={t("A little scene along the bottom of the island. Works with any glow.")}
+          hint={
+            s.islandEffect === "weather"
+              ? t("Follows the sky outside: rain or snow while it falls, fireflies on a clear night.")
+              : t("A little scene along the bottom of the island. Works with any glow.")
+          }
         >
           <Choices<IslandEffect>
             label={t("Scene")}
@@ -377,6 +385,35 @@ export function IslandTab() {
           />
         </SettingRow>
         <SettingRow
+          title={t("Weather for")}
+          hint={
+            s.islandWeatherFrom === "auto"
+              ? t("The Weather widget's city if you picked one there, otherwise roughly where you are.")
+              : s.islandWeatherFrom === "here"
+                ? t("Roughly where you are, from your internet connection. Nothing is shared but the address it already sees.")
+                : t("Its own city, apart from the Weather widget.")
+          }
+        >
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Segmented<IslandWeatherFrom>
+              label={t("Weather for")}
+              value={s.islandWeatherFrom}
+              onChange={(v) => update({ islandWeatherFrom: v })}
+              options={[
+                { value: "auto", label: t("Automatic") },
+                { value: "here", label: t("My location") },
+                { value: "city", label: t("A city") },
+              ]}
+            />
+            {s.islandWeatherFrom === "city" && (
+              <CityPicker
+                value={s.islandWeatherCity ?? { place: "", country: null, lat: null, lon: null }}
+                onPick={(c) => update({ islandWeatherCity: c })}
+              />
+            )}
+          </div>
+        </SettingRow>
+        <SettingRow
           stack
           title={t("Tabs when open")}
           hint={t("Which panels the open island has. With the Workbench on, a file dragged to the top of the screen opens the island to take it. Ask AI is the same switch as on the Ask AI page.")}
@@ -404,6 +441,27 @@ export function IslandTab() {
           hint={t("The line being sung, in the music pill and the open Music tab. Song titles and artists are looked up on LRCLIB.")}
         >
           <Toggle checked={s.islandLyrics} onChange={(v) => update({ islandLyrics: v })} label={t("Lyrics")} />
+        </SettingRow>
+        <SettingRow
+          title={t("Switch players")}
+          hint={
+            s.islandMusicSwitch === "tab"
+              ? t("While the Music tab is open, click it again to go between the song playing in another app and your own music.")
+              : s.islandMusicSwitch === "button"
+                ? t("The switch button on the Music tab's card goes between the song playing in another app and your own music.")
+                : t("Click the Music tab again, or use the switch button on its card.")
+          }
+        >
+          <Segmented<IslandMusicSwitch>
+            label={t("Switch players")}
+            value={s.islandMusicSwitch}
+            onChange={(v) => update({ islandMusicSwitch: v })}
+            options={[
+              { value: "tab", label: t("Music tab") },
+              { value: "button", label: t("Switch button") },
+              { value: "both", label: t("Both") },
+            ]}
+          />
         </SettingRow>
         <SettingRow title={t("Opens on")} hint={t("Automatic picks music or the radio while it plays, then a running timer, then Today.")}>
           <Picker
@@ -454,6 +512,7 @@ export function IslandTab() {
           </button>
         </SettingRow>
       </SettingGroup>
+
     </Page>
   );
 }
